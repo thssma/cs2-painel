@@ -67,6 +67,7 @@ table.sortable th.asc::after{content:" ▲";color:var(--acc)}table.sortable th.d
 body.simple #tabs button.adv,body.simple #tabs small.adv,body.simple #kpis,body:not(.simple) #tabs .simp{display:none}
 .s-trk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.s-trk i{height:6px;border-radius:3px;background:var(--line)}.s-trk i.d{background:var(--up)}.s-trk i.c{background:var(--acc)}
 .s-lbl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;font-size:11px;color:var(--mute)}.s-lbl .c{color:var(--acc);font-weight:700}
+.s-opt{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:12px;align-items:center;min-height:52px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}.s-opt.on{border-color:var(--acc)}.s-opt i{font-style:normal;width:22px;height:22px;border-radius:6px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;flex:none;font-size:13px}.s-opt.on i{background:var(--acc);border-color:var(--acc);color:#16100a}.s-opt small{display:block;color:var(--mute)}.s-opt:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .s-in{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;padding:0 12px;font-size:16px;width:120px}
 .liq.hi::before{background:var(--up)}.liq.md::before{background:var(--warn)}.liq.lo::before{background:var(--down)}
 .rtop{display:flex;flex-direction:column}.rtop .rrow{grid-template-columns:auto 1fr auto auto;gap:4px 14px;padding:10px 16px}
@@ -147,6 +148,7 @@ button.btn.sm{min-height:32px;min-width:32px;padding:4px 8px;font-size:15px}butt
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js"></script>
+<script src="plan.js"></script>
 </head>
 <body>
 <header>
@@ -174,6 +176,7 @@ button.btn.sm{min-height:32px;min-width:32px;padding:4px 8px;font-size:15px}butt
   <small>Meu espaço</small>
   <button data-tab="watch" class="adv"><i>👁</i>Watchlist</button>
   <button data-tab="mine" class="simp"><i>🎒</i>Minhas skins</button>
+  <button data-tab="setup" class="simp"><i>⚙</i>Ajustes</button>
   <button data-tab="port" class="adv"><i>🎒</i>Carteira</button>
   <button data-tab="trades" class="adv"><i>🧾</i>Operações</button>
   <button data-tab="weekly" class="adv"><i>🎬</i>Conteúdo semanal</button>
@@ -182,6 +185,7 @@ button.btn.sm{min-height:32px;min-width:32px;padding:4px 8px;font-size:15px}butt
   <section data-panel="hoje" hidden><div class="s-wrap" id="hojeBox"><div class="card empty">Carregando…</div></div></section>
   <section data-panel="mine" hidden><div class="s-wrap" id="mineBox"><div class="card empty">Carregando…</div></div></section>
   <section data-panel="sell" hidden><div class="s-wrap" id="sellBox"><div class="card empty">Carregando…</div></div></section>
+  <section data-panel="setup" hidden><div class="s-wrap" id="setupBox"><div class="card empty">Carregando…</div></div></section>
   <section data-panel="buy" hidden><div class="s-wrap" id="buyBox"><div class="card empty">Carregando…</div></div></section>
   <section data-panel="market">
     <form class="bar" id="filters">
@@ -916,6 +920,7 @@ $("portBox").addEventListener("click", async (e) => {
   if (e.target.id === "syncNow") {
     e.target.disabled = true; e.target.textContent = "Atualizando…";
     const { data, error } = await sb.functions.invoke("sync-inventories", { body: {}, headers: { "x-session": SESSION?.token ?? "" } });
+    if (data?.rate_limited) { e.target.textContent = `Steam pediu pausa · tente depois das ${hhmm(data.retry_after)}`; return; }
     if (error || !data?.ok) { e.target.disabled = false; e.target.textContent = `Erro: ${esc(error?.message ?? data?.error ?? "")}`; return; }
     loadPort(); return;
   }
@@ -957,6 +962,18 @@ let MODE = (() => { try { return localStorage.getItem("cs2mode") || "simple"; } 
 const SELL_SITES = ["CSFloat", "Market.CSGO", "LIS-SKINS", "CS.MONEY", "CS.TRADE", "Skinport", "Buff163"];
 let SELL_OK = (() => { try { const v = JSON.parse(localStorage.getItem("cs2sell")); return Array.isArray(v) && v.length ? v : ["CSFloat"]; } catch { return ["CSFloat"]; } })();
 let HOJE_ALL = false, BUY_KEY = null;
+let BUDGET = (() => { try { return Math.max(0, +localStorage.getItem("cs2budget") || 0); } catch { return 0; } })();
+let SETUP_DONE = (() => { try { return localStorage.getItem("cs2setup") === "1"; } catch { return true; } })();
+const saveLocal = (k, v) => { try { localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); } catch {} };
+const hhmm = (d) => new Date(d).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+function syncText(r) {
+  const lastOk = r?.last_ok ? ` · última leitura ${ago((Date.now() - new Date(r.last_ok)) / 36e5)}` : "", err = r?.last_error ?? "";
+  if (!err) return `Inventário lido sozinho a cada 30 min${lastOk}`;
+  const msg = err === "inventário privado" ? "Seu inventário Steam está privado: deixe público em Steam › Editar perfil › Privacidade › Inventário."
+    : /429/.test(err) ? `A Steam pediu uma pausa nas consultas. Tentamos de novo sozinhos${r.retry_after && new Date(r.retry_after) > Date.now() ? ` depois das ${hhmm(r.retry_after)}` : " na próxima rodada"}.`
+    : "Não conseguimos ler o inventário agora. Tentamos de novo em 30 min.";
+  return `<span style="color:var(--warn)">${msg}</span>${lastOk}`;
+}
 function applyMode() {
   document.body.classList.toggle("simple", MODE === "simple");
   $("modeBtn").textContent = MODE === "simple" ? "Modo avançado" : "Modo simples";
@@ -964,7 +981,7 @@ function applyMode() {
 $("modeBtn").addEventListener("click", () => {
   MODE = MODE === "simple" ? "adv" : "simple";
   try { localStorage.setItem("cs2mode", MODE); } catch {}
-  applyMode(); go(MODE === "simple" ? "hoje" : "market");
+  applyMode(); go(MODE !== "simple" ? "market" : SETUP_DONE ? "hoje" : "setup");
 });
 function marketUrl(market, name) {
   const q = encodeURIComponent(name);
@@ -991,7 +1008,7 @@ async function loadHoje() {
   const [{ data: opps, error }, { data: acc }, mine] = await Promise.all([
     sb.from("opportunities").select("*").eq("verdict", "comprar").in("sell_market", SELL_OK).order("score", { ascending: false, nullsFirst: false }).limit(80),
     sb.from("v_route_accuracy").select("evaluated,hits"),
-    getOwner() ? sb.from("v_trades").select("id,market_hash_name,buy_price,buy_market,sell_market,tradable_after,bought_at,predicted_profit,assetid").eq("owner", getOwner()).is("sold_at", null) : Promise.resolve({ data: [] })]);
+    getOwner() ? sb.from("v_trades").select("id,market_hash_name,buy_price,buy_source,buy_market,sell_market,tradable_after,bought_at,predicted_profit,assetid").eq("owner", getOwner()).is("sold_at", null) : Promise.resolve({ data: [] })]);
   if (error) { box.innerHTML = `<div class="card empty err">${esc(error.message)}</div>`; return; }
   const seen = new Set(), best = [];
   for (const o of opps ?? []) if (!seen.has(o.item_id)) { seen.add(o.item_id); best.push(o); }
@@ -1000,14 +1017,29 @@ async function loadHoje() {
   const now = Date.now(), open = mine.data ?? [];
   const ready = open.filter((t) => stageOf(t) === 2), locked = open.filter((t) => stageOf(t) < 2);
   const fresh = Math.min(...(opps ?? []).map((o) => o.data_age_h ?? 99));
+  // "Quanto investir": budget minus what is already in skins, split across the best (safe first) suggestions
+  const fees = await getFees();
+  const inSkins = open.reduce((t, x) => t + x.buy_price * (1 + (fees[x.buy_source]?.buy_friction ?? 0)), 0);
+  const free = Math.max(0, BUDGET - inSkins);
+  const cand = [...best].sort((a, b) => (semaforo(a).c === "ok" ? 0 : 1) - (semaforo(b).c === "ok" ? 0 : 1)).map((o) => ({ ...o, max_qty: maxQty(o) }));
+  const plan = CS2Plan.planBudget(cand, free);
+  const minCost = Math.min(...cand.map((o) => o.buy_cost).filter((v) => v > 0));
+  const planHtml = !BUDGET ? `<div class="s-card"><h3 class="s-h">Quanto você quer investir?</h3><span class="muted">Diga o total que topa deixar em skins e montamos um plano dividido entre várias.</span>
+      <form class="s-row" data-budget style="flex-wrap:wrap"><label for="hb">R$</label><input id="hb" name="v" class="s-in" type="number" min="1" step="1" placeholder="200" required><button class="s-go" style="min-height:44px">Montar plano</button></form></div>`
+    : `<div class="s-card"><div class="s-row" style="justify-content:space-between;flex-wrap:wrap"><h3 class="s-h">Seu plano de hoje</h3><button type="button" class="btn" data-tabgo="setup">Mudar valor</button></div>
+      <div class="s-two"><div class="s-box"><small>Livre para investir</small><b>${brl(free)}</b><small>de ${brl(BUDGET)}${inSkins ? ` · ${brl(inSkins)} já em skins` : ""}</small></div><div class="s-box"><small>Lucro esperado do plano</small><b style="color:var(--up)">${brl(plan.profit)}</b><small>usando ${brl(plan.spent)}</small></div></div>
+      ${plan.lines.length ? plan.lines.map((l) => `<div class="s-ln" style="gap:10px"><span><b>${l.qty}×</b> ${esc(l.o.market_hash_name)} <small class="muted">na ${esc(l.o.buy_market)}</small></span><span style="display:flex;gap:8px;align-items:center;white-space:nowrap">${brl(l.cost)}<button type="button" class="btn" data-buy="${oKey(l.o)}">Como comprar</button></span></div>`).join("")
+        + `<small class="muted">No máximo 40% em uma skin só, para não depender de uma venda.${plan.left >= 1 ? ` Sobram ${brl(plan.left)}.` : ""}</small>`
+        : `<span class="muted">${free < 1 ? "Todo o valor já está em skins. Quando vender, o plano volta." : isFinite(minCost) ? `Nenhuma sugestão cabe em ${brl(free)}. A mais barata hoje custa ${brl(minCost)}.` : "Sem sugestões nos sites marcados agora."}</span>`}</div>`;
   box.innerHTML = `
     <div class="s-row" style="justify-content:space-between;flex-wrap:wrap">
-      <div><h2 class="s-h" style="font-size:32px">${getOwner() ? `Olá, ${esc(getOwner())}` : "Hoje"}</h2><div class="muted">${isFinite(fresh) ? `Preços conferidos ${ago(fresh)}` : ""}</div></div>
+      <div><h2 class="s-h" style="font-size:32px">${getOwner() ? `Olá, ${esc(getOwner())}` : "Hoje"}</h2><div class="muted">${isFinite(fresh) ? `Preços conferidos ${ago(fresh)}` : ""} <button type="button" class="btn" data-tabgo="setup" style="margin-left:6px">⚙ Ajustes</button></div></div>
       <div class="s-card" style="flex-direction:row;align-items:center;padding:12px 16px">${ev.e ? `<span class="s-big" style="color:var(--up)">${ev.h}/${ev.e}</span><span>indicações <b>deram lucro</b><br><small class="muted">medido 7 dias depois de cada uma</small></span>` : `<span class="muted" style="max-width:260px">O placar de acerto aparece a partir de dezembro, quando as primeiras indicações completarem 7 dias.</span>`}</div>
     </div>
     ${ready.length ? `<h3 class="s-h">Hora de vender</h3><div class="s-grid">${ready.map((t) => `<div class="s-card" style="border-color:var(--up)"><div class="s-row">${pic(t.market_hash_name)}<div><b>${esc(t.market_hash_name)}</b><div class="muted">A trava acabou · pagou ${brl(t.buy_price)}</div></div></div>
 <button type="button" class="s-go" data-sellgo="${t.id}">Vender agora</button></div>`).join("")}</div>` : ""}
     ${locked.length ? `<div class="s-card" style="flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>${locked.length} na trava</b> <span class="muted">· ${locked.map((t) => `${esc(t.market_hash_name.replace(/ \(.+\)$/, ""))} ${t.tradable_after ? `(${unlockIn(t.tradable_after)})` : ""}`).join(" · ")}</span></span><button type="button" class="s-go2" data-tabgo="mine">Ver minhas skins</button></div>` : ""}
+    ${planHtml}
     <div class="s-row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><h3 class="s-h">Compre hoje</h3>
       <div class="s-chips" role="group" aria-label="Sites onde você consegue vender e sacar"><small class="muted">Vendo em:</small>${SELL_SITES.map((m) => `<button type="button" data-sell="${esc(m)}" class="${SELL_OK.includes(m) ? "on" : ""}" aria-pressed="${SELL_OK.includes(m)}">${esc(m)}</button>`).join("")}</div></div>
     ${list.length ? `<div class="s-grid">${list.map((o, i) => { const sm = semaforo(o); return `<div class="s-card">
@@ -1031,6 +1063,59 @@ $("hojeBox").addEventListener("click", (e) => {
   if (!SELL_OK.length) SELL_OK = ["CSFloat"];
   try { localStorage.setItem("cs2sell", JSON.stringify(SELL_OK)); } catch {}
   loadHoje();
+});
+
+$("hojeBox").addEventListener("submit", (e) => {
+  e.preventDefault(); if (!e.target.matches("[data-budget]")) return;
+  BUDGET = Math.max(0, Math.round(+e.target.v.value || 0)); saveLocal("cs2budget", String(BUDGET)); loadHoje();
+});
+
+// ------------------------------------------------ Modo simples: configuração inicial / Ajustes
+let SETUP_SEL = new Set();
+async function loadSetup() {
+  const box = $("setupBox");
+  SETUP_SEL = new Set(SELL_OK);
+  const [{ data: src }, syncR] = await Promise.all([
+    sb.from("sources").select("label,note").in("label", SELL_SITES),
+    getOwner() ? sb.from("inventory_sync").select("last_ok,last_error,retry_after,items").eq("owner", getOwner()).maybeSingle() : Promise.resolve({ data: null })]);
+  const note = Object.fromEntries((src ?? []).map((x) => [x.label, x.note]));
+  const opt = (m) => { const on = SETUP_SEL.has(m); return `<button type="button" class="s-opt${on ? " on" : ""}" data-site="${esc(m)}" aria-pressed="${on}"><i>${on ? "✓" : ""}</i><span><b>${esc(m)}</b>${note[m] ? `<small>${esc(note[m])}</small>` : ""}</span></button>`; };
+  let n = 0;
+  box.innerHTML = `<h2 class="s-h" style="font-size:32px">${SETUP_DONE ? "Ajustes" : "Vamos configurar"}</h2>
+    ${SETUP_DONE ? "" : `<p class="muted" style="margin:0">Perguntas rápidas para as sugestões servirem para você. Dá para mudar depois em Ajustes.</p>`}
+    <div class="s-card"><h3 class="s-h">${++n}. Onde você consegue vender e sacar o dinheiro?</h3><span class="muted">Só sugerimos compras que dá para vender nesses sites. Marque os sites onde você já tem conta e consegue sacar.</span>
+      <div class="s-grid" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))">${SELL_SITES.map(opt).join("")}</div></div>
+    ${getOwner() ? `<div class="s-card"><h3 class="s-h">${++n}. Seu inventário Steam</h3><span id="setInv">${syncR.data ? `${syncR.data.items != null && !syncR.data.last_error ? `<b>${syncR.data.items} skins</b> encontradas. ` : ""}${syncText(syncR.data)}` : "Ainda não lemos seu inventário."}</span>
+      <button type="button" class="s-go2" id="setCheck" style="align-self:flex-start;min-height:44px">Verificar agora</button></div>` : ""}
+    <div class="s-card"><h3 class="s-h">${++n}. Quanto você quer deixar em skins?</h3><span class="muted">É o total investido ao mesmo tempo. O plano de Hoje divide entre várias skins e desconta o que já está comprado.</span>
+      <div class="s-chips">${[50, 100, 250, 500].map((v) => `<button type="button" data-preset="${v}">${brl(v)}</button>`).join("")}</div>
+      <div class="s-row"><label for="setBudget">R$</label><input id="setBudget" class="s-in" type="number" min="0" step="1" value="${BUDGET || ""}" placeholder="200"></div>
+      <small class="muted">Comece com um valor que não faria falta: os preços podem cair durante a trava de 7 dias.</small></div>
+    <div id="setMsg" role="status" style="color:var(--warn)"></div>
+    <button type="button" class="s-go" id="setSave">${SETUP_DONE ? "Salvar" : "Pronto, ver o plano de hoje"}</button>`;
+}
+$("setupBox").addEventListener("click", async (e) => {
+  const site = e.target.closest("[data-site]"), pre = e.target.closest("[data-preset]");
+  if (site) {
+    const m = site.dataset.site; if (SETUP_SEL.has(m)) SETUP_SEL.delete(m); else SETUP_SEL.add(m);
+    const on = SETUP_SEL.has(m); site.classList.toggle("on", on); site.setAttribute("aria-pressed", on); site.querySelector("i").textContent = on ? "✓" : ""; return;
+  }
+  if (pre) { $("setBudget").value = pre.dataset.preset; return; }
+  if (e.target.id === "setCheck") {
+    const b = e.target; b.disabled = true; b.textContent = "Lendo…";
+    const { data } = await sb.functions.invoke("sync-inventories", { body: {}, headers: { "x-session": SESSION?.token ?? "" } });
+    $("setInv").innerHTML = data?.ok ? `<b style="color:var(--up)">${data.assets} skins encontradas.</b> Está tudo certo.`
+      : data?.rate_limited ? `<span style="color:var(--warn)">A Steam pediu uma pausa. Tentamos de novo sozinhos depois das ${hhmm(data.retry_after)}.</span>`
+      : syncText({ last_error: data?.error || "erro" });
+    b.textContent = "Verificar agora"; b.disabled = false; return;
+  }
+  if (e.target.id === "setSave") {
+    if (!SETUP_SEL.size) { $("setMsg").textContent = "Marque pelo menos um site onde você consegue vender."; return; }
+    SELL_OK = SELL_SITES.filter((m) => SETUP_SEL.has(m));
+    BUDGET = Math.max(0, Math.round(+$("setBudget").value || 0)); SETUP_DONE = true;
+    saveLocal("cs2sell", SELL_OK); saveLocal("cs2budget", String(BUDGET)); saveLocal("cs2setup", "1");
+    go("hoje");
+  }
 });
 
 async function loadBuy() {
@@ -1092,16 +1177,12 @@ async function loadMine() {
     sb.from("v_trades").select("*").eq("owner", o).is("sold_at", null).order("bought_at", { ascending: false }),
     sb.from("v_trades").select("id,market_hash_name,sold_at,realized_profit").eq("owner", o).not("sold_at", "is", null).order("sold_at", { ascending: false }).limit(10),
     sb.from("v_portfolio").select("item_id,market_hash_name,qty,value_now,pnl,locked_until,locked_qty").eq("owner", o).order("value_now", { ascending: false, nullsFirst: false }),
-    sb.from("inventory_sync").select("last_ok,last_error").eq("owner", o).maybeSingle(), getFees()]);
+    sb.from("inventory_sync").select("last_ok,last_error,retry_after").eq("owner", o).maybeSingle(), getFees()]);
   const open = openR.data ?? [], sold = soldR.data ?? [], port = portR.data ?? [];
   const val = port.reduce((t, h) => t + (h.value_now ?? 0), 0), gain = sold.reduce((t, x) => t + (x.realized_profit ?? 0), 0);
   const openIds = new Set(open.map((t) => t.item_id));
   const loose = port.filter((h) => !openIds.has(h.item_id)).slice(0, 8);
-  const err = syncR.data?.last_error ?? "", lastOk = syncR.data?.last_ok ? ` · última leitura ${ago((Date.now() - new Date(syncR.data.last_ok)) / 36e5)}` : "";
-  const syncTxt = !err ? `Inventário lido sozinho a cada 30 min${lastOk}`
-    : `<span style="color:var(--warn)">${err === "inventário privado" ? "Seu inventário Steam está privado: deixe público em Steam › Editar perfil › Privacidade › Inventário."
-      : /429/.test(err) ? "A Steam pediu uma pausa nas consultas. Tentamos de novo sozinhos na próxima rodada (30 min)."
-      : "Não conseguimos ler o inventário agora. Tentamos de novo em 30 min."}</span>${lastOk}`;
+  const syncTxt = syncText(syncR.data);
   box.innerHTML = `<h2 class="s-h" style="font-size:32px">Minhas skins</h2>
     <div class="s-card"><div class="s-two"><div><small class="muted">Suas skins valem hoje</small><div class="s-big">${brl(val)}</div></div><div><small class="muted">Lucro com vendas registradas</small><div class="s-big" style="color:${gain >= 0 ? "var(--up)" : "var(--down)"}">${brl(gain)}</div></div></div><small class="muted">${syncTxt}</small></div>
     <h3 class="s-h">Em andamento</h3>
@@ -1175,7 +1256,7 @@ async function loadSell() {
 $("sellBox").addEventListener("click", (e) => { if (e.target.closest("[data-back]")) go("mine"); });
 
 // ------------------------------------------------ Wiring
-const loaders = { hoje: loadHoje, buy: loadBuy, mine: loadMine, sell: loadSell, market: loadMarket, hist: () => { loadIndex(); return loadHist(); }, routes: loadRoutesPage, arb: loadArb, sim: loadSim, trades: loadTrades, watch: loadWatch, port: loadPort, weekly: loadWeekly };
+const loaders = { hoje: loadHoje, setup: loadSetup, buy: loadBuy, mine: loadMine, sell: loadSell, market: loadMarket, hist: () => { loadIndex(); return loadHist(); }, routes: loadRoutesPage, arb: loadArb, sim: loadSim, trades: loadTrades, watch: loadWatch, port: loadPort, weekly: loadWeekly };
 let tab = "market";
 function go(t) {
   tab = t;
@@ -1200,7 +1281,7 @@ function pushNav(replace = false) {
 function parseHash() {
   let [t, q] = location.hash.slice(1).split("?"); const p = new URLSearchParams(q || "");
   if (t === "index") t = "hist";   // old links
-  return { tab: loaders[t] ? t : (MODE === "simple" ? "hoje" : "market"), o: p.get("o"), s: p.get("s"), r: p.get("rota"), v: p.get("v") === "todas" ? "" : (p.get("v") ?? "comprar") };
+  return { tab: loaders[t] ? t : (MODE !== "simple" ? "market" : SETUP_DONE ? "hoje" : "setup"), o: p.get("o"), s: p.get("s"), r: p.get("rota"), v: p.get("v") === "todas" ? "" : (p.get("v") ?? "comprar") };
 }
 addEventListener("popstate", (e) => {
   if ($("dlg").open) { $("dlg").close(); if (e.state?.tab === tab) return; }   // back closes the skin window first

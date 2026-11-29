@@ -1,0 +1,30 @@
+// "Quanto investir": splits the free budget across today's suggestions.
+// Pure (no DOM, no network) so it can be unit-tested. Exposed as globalThis.CS2Plan.
+(function (g) {
+  const cents = (v) => Math.round(v * 100) / 100;
+  /**
+   * @param {Array<{buy_cost:number, net_profit:number, max_qty?:number}>} opps best first
+   * @param {number} available money free to invest (budget minus what is already in skins)
+   * @param {{maxShare?:number}} opts maxShare = most of the budget in one skin (default 40%)
+   */
+  function planBudget(opps, available, opts = {}) {
+    const share = opts.maxShare ?? 0.4;
+    const free = Number.isFinite(available) && available > 0 ? available : 0;
+    const lines = [];
+    let left = free;
+    for (const o of opps ?? []) {
+      const unit = Number(o?.buy_cost), gain = Number(o?.net_profit);
+      if (!(unit > 0) || !(gain > 0)) continue;
+      // one unit is always allowed if it fits, even above the share cap (small budgets)
+      const byShare = Math.max(1, Math.floor((free * share + 1e-9) / unit));
+      const qty = Math.min(Math.max(1, Math.floor(o.max_qty ?? 1)), byShare, Math.floor((left + 1e-9) / unit));
+      if (qty < 1) continue;
+      lines.push({ o, qty, cost: cents(qty * unit), profit: cents(qty * gain) });
+      left -= qty * unit;
+      if (left < 0.01) break;
+    }
+    const spent = cents(lines.reduce((t, l) => t + l.cost, 0));
+    return { lines, spent, profit: cents(lines.reduce((t, l) => t + l.profit, 0)), left: cents(free - spent) };
+  }
+  g.CS2Plan = { planBudget };
+})(globalThis);
