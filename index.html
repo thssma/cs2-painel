@@ -48,6 +48,15 @@ table.sortable th.asc::after{content:" ▲";color:var(--acc)}table.sortable th.d
 .rrow small{color:var(--mute);font-size:12px}.pill{display:inline-block;min-width:22px;text-align:center;padding:0 6px;border-radius:99px;font-size:12px;font-weight:700;margin-right:4px}
 .pill.c{background:color-mix(in srgb,var(--up) 22%,transparent);color:var(--up)}.pill.a{background:var(--bg);color:var(--mute)}
 .rrow.dim{opacity:.6}
+.rtop{display:flex;flex-direction:column}.rtop .rrow{grid-template-columns:auto 1fr auto auto;gap:4px 14px;padding:10px 16px}
+.rtop .rrow .rk{color:var(--mute);font:600 13px Inter;width:18px}.rtop .rrow .mk2{font:600 17px "Barlow Condensed",Inter}.rtop .rrow .mk2 i{font-style:normal;color:var(--acc);padding:0 4px}
+.rtop .rrow .nums{color:var(--mute);font-size:12px;text-align:right;white-space:nowrap}.rtop .rrow .go{grid-row:auto}
+.mx{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}.mx th,.mx td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line)}
+.mx thead th{color:var(--mute);font:600 12px Inter;white-space:nowrap}.mx tbody th{text-align:left;font:600 15px "Barlow Condensed",Inter;white-space:nowrap;padding-left:14px}
+.mx td button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;width:100%;min-height:40px;justify-content:center;border-radius:8px}
+.mx td button:hover{background:var(--bg)}.mx td button:focus-visible{outline:2px solid var(--acc)}
+.mx td small{color:var(--mute);font-size:11px}.mx td.self{color:var(--line)}.mx td .z{color:var(--mute);opacity:.45}
+.mx td.hot button{background:color-mix(in srgb,var(--up) 10%,transparent)}
 main{padding:14px max(3vw,14px) 40px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
 input,select,button.btn{font:16px Inter;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px}
@@ -176,8 +185,7 @@ button.btn.sm{min-height:32px;min-width:32px;padding:4px 8px;font-size:15px}butt
   </section>
 
   <section data-panel="routes" hidden>
-    <p class="muted">Rotas de revenda agrupadas pelo site onde você <b>compra</b>. Toque numa rota para ver os itens. O <b>acerto</b> mede, 7 dias depois de cada sinal de compra, se a venda teria coberto o custo. <span class="pill c">n</span> = sinal de comprar, <span class="pill a">n</span> = para avaliar.</p>
-    <div class="rgrid" id="routesBox"><div class="card empty">Carregando…</div></div>
+    <div id="routesBox"><div class="card empty">Carregando…</div></div>
   </section>
 
   <section data-panel="sim" hidden>
@@ -528,20 +536,38 @@ async function loadRouteSel() {
 async function loadRoutesPage() {
   let ACC = {};
   try { const [, acc] = await Promise.all([fetchRoutes(), sb.from("v_route_accuracy").select("*")]); for (const a of acc.data ?? []) ACC[`${a.buy_source}-${a.sell_source}`] = a; } catch (e) { $("routesBox").innerHTML = `<div class="card empty err">${esc(e.message)}</div>`; return; }
-  const groups = {};
-  for (const r of ROUTES) (groups[r.buy_market] ??= []).push(r);
-  const sum = (rs) => rs.reduce((t, r) => t + r.n_comprar, 0);
-  const order = Object.entries(groups).sort((a, b) => sum(b[1]) - sum(a[1]));
-  $("routesBox").innerHTML = order.map(([buy, rs]) => `<div class="card rcard"><div class="dlg-h"><div><small>Comprar em</small><h3>${esc(buy)}</h3></div>
-      <small>${sum(rs)} sinais de compra</small></div>
-    ${rs.map((r) => `<button type="button" class="rrow ${r.n_comprar ? "" : "dim"}" data-r="${r.buy_source}-${r.sell_source}">
-      <b>→ vender em ${esc(r.sell_market)}</b><span class="go">ver itens ›</span>
-      <small><span class="pill c">${r.n_comprar}</span><span class="pill a">${r.n_avaliar}</span> melhor margem ${pct(r.best_margin)} · até ${brl(r.best_profit)}/un.</small>
-      <small>confiança média ${r.avg_confidence ?? "—"}${r.n_guaranteed ? ` · ${r.n_guaranteed} com saída garantida` : ""} · ${(() => { const a = ACC[`${r.buy_source}-${r.sell_source}`]; return a?.evaluated ? `<b class="${a.hit_rate >= 60 ? "up" : "down"}">acerto ${String(a.hit_rate).replace(".", ",")}%</b> em ${a.evaluated} sinais` : a?.signals ? `acerto: aguardando 7 dias (${a.signals} sinais)` : "acerto: sem sinais ainda"; })()}</small></button>`).join("")}</div>`).join("")
-    || `<div class="card empty">Nenhuma rota com lucro agora. A lista é recalculada a cada coleta.</div>`;
+  if (!ROUTES.length) { $("routesBox").innerHTML = `<div class="card empty">Nenhuma rota com lucro agora. A lista é recalculada a cada coleta.</div>`; return; }
+  const key = (r) => `${r.buy_source}-${r.sell_source}`;
+  const acc = (r) => { const a = ACC[key(r)]; return a?.evaluated ? `<b class="${a.hit_rate >= 60 ? "up" : "down"}">acerto ${String(a.hit_rate).replace(".", ",")}%</b>` : ""; };
+  // top: routes with buy signals (or best margins when there are none)
+  const top = ROUTES.filter((r) => r.n_comprar).slice(0, 8);
+  const list = top.length ? top : ROUTES.slice(0, 5);
+  // matrix: buy market (rows) × sell market (columns)
+  const by = {}, buys = new Map(), sells = new Map();
+  for (const r of ROUTES) { by[key(r)] = r; buys.set(r.buy_source, r.buy_market); sells.set(r.sell_source, r.sell_market); }
+  const tot = (src, f) => ROUTES.filter((r) => r[f] === src).reduce((t, r) => t + r.n_comprar, 0);
+  const rows = [...buys].sort((a, b) => tot(b[0], "buy_source") - tot(a[0], "buy_source"));
+  const cols = [...sells].sort((a, b) => (a[0] === 3) - (b[0] === 3) || tot(b[0], "sell_source") - tot(a[0], "sell_source"));
+  $("routesBox").innerHTML = `
+    <div class="card"><div class="dlg-h"><h2 style="margin:0;font-size:20px">${top.length ? "Melhores rotas agora" : "Sem sinal de compra agora · maiores margens"}</h2><small class="muted">toque para ver os itens</small></div>
+      <div class="rtop">${list.map((r, i) => `<button type="button" class="rrow" data-r="${key(r)}"><span class="rk">${i + 1}</span>
+        <span class="mk2">${esc(r.buy_market)}<i>→</i>${esc(r.sell_market)}</span>
+        <span class="nums"><span class="pill c">${r.n_comprar}</span><span class="pill a">${r.n_avaliar}</span> ${pct(r.best_margin)} · até ${brl(r.best_profit)} · conf. ${r.avg_confidence ?? "—"}${r.n_guaranteed ? ` · ${r.n_guaranteed} garantida` : ""} ${acc(r)}</span>
+        <span class="go">›</span></button>`).join("")}</div></div>
+    <div class="card" style="margin-top:14px"><div class="dlg-h"><h2 style="margin:0;font-size:20px">Todas as rotas</h2><small class="muted">linha = onde compra · coluna = onde vende · <span class="pill c">n</span> comprar · <span class="pill a">n</span> avaliar</small></div>
+      <div class="scroll"><table class="mx"><thead><tr><th></th>${cols.map(([, m]) => `<th>→ ${esc(m)}</th>`).join("")}</tr></thead><tbody>
+      ${rows.map(([bs, bm]) => `<tr><th>${esc(bm)}</th>${cols.map(([ss]) => {
+        if (bs === ss) return `<td class="self">·</td>`;
+        const r = by[`${bs}-${ss}`];
+        if (!r) return `<td><span class="z">—</span></td>`;
+        return `<td class="${r.n_comprar ? "hot" : ""}"><button type="button" data-r="${key(r)}" title="${esc(r.buy_market)} → ${esc(r.sell_market)}: margem até ${pct(r.best_margin)}, confiança ${r.avg_confidence ?? "—"}">
+          <span>${r.n_comprar ? `<span class="pill c">${r.n_comprar}</span>` : ""}<span class="pill a">${r.n_avaliar}</span></span><small>${pct(r.best_margin)}</small></button></td>`;
+      }).join("")}</tr>`).join("")}
+      </tbody></table></div></div>
+    <p class="muted">O <b>acerto</b> mede, 7 dias depois de cada sinal de compra, se a venda teria coberto o custo. Steam fica por último porque a venda vira saldo. No ⚙ da Arbitragem você liga/desliga onde compra e vende.</p>`;
 }
 $("routesBox").addEventListener("click", (e) => {
-  const b = e.target.closest(".rrow"); if (!b) return;
+  const b = e.target.closest("[data-r]"); if (!b) return;
   const r = ROUTES.find((x) => `${x.buy_source}-${x.sell_source}` === b.dataset.r);
   arbRoute = b.dataset.r; arbVerdict = r?.n_comprar ? "comprar" : "avaliar";   // only the indicated items of this route
   NAV.cameFromRoutes = true; go("arb");
