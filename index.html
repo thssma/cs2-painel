@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CS2 Skin Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: terminal de trader dentro do HUD do CS2 — direto, denso, sem enfeite.
+   IDEA: o painel de mercado do próprio jogo: listagens, preço, raridade.
+   PICTURE: tabela de mercado + gráfico de histórico por skin.
+   COLOUR and TYPE: grafite, laranja CS2 de acento, verde/vermelho só para variação; Barlow Condensed + Inter.
+   LAYOUT: KPIs em faixa, abas, tabela principal, painel de detalhe. */
+:root{color-scheme:light dark;--bg:light-dark(#eef0f2,#101318);--panel:light-dark(#fff,#181c23);--line:light-dark(#d9dde3,#262c36);--ink:light-dark(#11151b,#e6e9ee);--mute:light-dark(#5b6472,#8b95a5);--acc:#e8912d;--up:#1f9d55;--down:#d64545;--warn:#c99a06}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.kpi b{font-family:"Barlow Condensed",Inter,sans-serif;letter-spacing:.01em}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px max(3vw,14px);border-bottom:1px solid var(--line);background:var(--panel)}
+h1{margin:0;font-size:30px;line-height:1.05}h1 span{color:var(--acc)}
+.muted{color:var(--mute);font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:14px max(3vw,14px)}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.kpi b{display:block;font-size:30px;line-height:1.1}.kpi small{color:var(--mute)}
+.brand{display:flex;align-items:center;gap:14px}
+h1 em{font-style:normal;color:var(--mute);font-size:20px;margin-left:6px}h1 em::before{content:"/ "}
+.burger{all:unset;cursor:pointer;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);display:grid;place-content:center;gap:5px;flex:none}
+.burger span{display:block;width:20px;height:2px;border-radius:2px;background:var(--ink)}.burger:hover{border-color:var(--acc)}.burger:focus-visible{outline:2px solid var(--acc)}
+.scrim{position:fixed;inset:0;background:#0008;z-index:40}
+nav#tabs{position:fixed;inset:0 auto 0 0;width:min(290px,84vw);z-index:50;background:var(--panel);border-right:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;transform:translateX(-105%);transition:transform .2s ease;visibility:hidden}
+nav#tabs.open{transform:none;visibility:visible}
+.nav-h{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 10px}.nav-h b{font:700 22px "Barlow Condensed",Inter}
+nav#tabs small{color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.08em;padding:14px 10px 4px}
+nav#tabs button[data-tab]{display:flex;align-items:center;gap:12px;background:none;border:0;border-left:3px solid transparent;border-radius:8px;color:var(--ink);padding:10px 12px;font:500 15px Inter;cursor:pointer;min-height:44px;text-align:left}
+nav#tabs button[data-tab]:hover{background:var(--bg)}nav#tabs button[data-tab].on{background:var(--bg);border-left-color:var(--acc);font-weight:600}
+nav#tabs i{font-style:normal;width:22px;text-align:center}
+@media(prefers-reduced-motion:reduce){nav#tabs{transition:none}}
+button.kpi{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+button.kpi:hover{border-color:var(--mute)}button.kpi:focus-visible{outline:2px solid var(--acc)}button.kpi.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+table.sortable th{cursor:pointer;user-select:none}table.sortable th:not(.nosort)::after{content:" ↕";color:var(--mute);font-weight:400}
+table.sortable th.asc::after{content:" ▲";color:var(--acc)}table.sortable th.desc::after{content:" ▼";color:var(--acc)}table.sortable th.asc,table.sortable th.desc{color:var(--acc)}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+.rcard h3{margin:0;font:700 22px "Barlow Condensed",Inter}.rcard .dlg-h small{color:var(--mute)}
+.rrow{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;width:100%;padding:12px 16px;border-top:1px solid var(--line);min-height:44px}
+.rrow:hover{background:var(--bg)}.rrow:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.rrow b{font:600 17px "Barlow Condensed",Inter}.rrow .go{grid-row:span 2;color:var(--acc);font-weight:600;font-size:13px}
+.rrow small{color:var(--mute);font-size:12px}.pill{display:inline-block;min-width:22px;text-align:center;padding:0 6px;border-radius:99px;font-size:12px;font-weight:700;margin-right:4px}
+.pill.c{background:color-mix(in srgb,var(--up) 22%,transparent);color:var(--up)}.pill.a{background:var(--bg);color:var(--mute)}
+.rrow.dim{opacity:.6}
+main{padding:14px max(3vw,14px) 40px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+input,select,button.btn{font:16px Inter;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button.btn{cursor:pointer;font-weight:600}button.pri{background:var(--acc);border-color:var(--acc);color:#1a1205}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:12px;color:var(--mute);font-weight:600;position:sticky;top:0;background:var(--panel)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr{cursor:pointer}tbody tr:hover{background:light-dark(#f5f6f8,#1f242d)}
+.name{white-space:normal;min-width:220px;font-weight:500}
+.sk{display:flex;align-items:center;gap:10px}.sk img{width:56px;height:42px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 3px #0005)}.sk i{width:56px;height:42px;flex:none;border-radius:6px;background:var(--line)}
+#dImg{width:100%;max-width:520px;height:auto;display:block;filter:drop-shadow(0 8px 14px #0007)}
+dialog{width:min(1100px,96vw)!important}
+.sk-top{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);gap:16px;align-items:start}
+@media(max-width:760px){.sk-top{grid-template-columns:1fr}}
+.sk-art{background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--acc) 12%,transparent),transparent 70%),var(--bg);border-radius:12px;min-height:260px;display:grid;place-items:center;padding:16px}
+.sk-side{display:flex;flex-direction:column;gap:8px}.sk-side .facts{grid-template-columns:repeat(2,1fr);margin:4px 0 0}
+.site{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.site small{display:block;color:var(--mute);font-size:12px}.site strong{font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.site.best{border-color:var(--up)}.site.best strong{color:var(--up)}
+.h3{margin:0 0 2px;font:600 18px "Barlow Condensed",Inter}
+.wearbar{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;margin:14px 0}
+.wears{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;flex:1 1 560px}
+.wear{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:10px 8px;border-radius:10px;border:1px solid var(--line);border-bottom:3px solid var(--line);background:var(--bg);min-height:44px}
+.wear small{display:block;color:var(--mute);font-size:12px}.wear b{font-size:15px;font-variant-numeric:tabular-nums}
+.wear.on{border-bottom-color:var(--acc);background:var(--panel)}.wear:disabled{cursor:default;opacity:.45}.wear:not(:disabled):hover{border-color:var(--mute)}.wear:focus-visible{outline:2px solid var(--acc)}
+.toggles{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.conf{display:inline-block;min-width:34px;text-align:center;padding:2px 6px;border-radius:6px;font-weight:700;font-size:13px}
+.conf.hi{background:color-mix(in srgb,var(--up) 22%,transparent);color:var(--up)}.conf.mid{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}.conf.lo{background:color-mix(in srgb,var(--down) 18%,transparent);color:var(--down)}
+.up{color:var(--up)}.down{color:var(--down)}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid currentColor}
+.t-alta{color:var(--up)}.t-baixa{color:var(--down)}.t-estavel{color:var(--mute)}.t-suspeito{color:var(--warn)}.t-baixa_liquidez,.t-sem_historico{color:var(--mute);opacity:.7}
+.th{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font:inherit;color:inherit;padding:2px 0;min-height:28px}.th:hover{color:var(--ink)}.th:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.th b{color:var(--mute);font-weight:600}.th.on,.th.on b{color:var(--acc)}
+.pager{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:10px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.fig{min-height:340px}
+dialog{width:min(960px,96vw);border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:0}
+dialog::backdrop{background:#000a}
+.dlg-h{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.dlg-b{padding:14px 16px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:10px 0}
+.facts div{border:1px solid var(--line);border-radius:8px;padding:8px}.facts b{display:block;font-size:18px}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+.err{color:var(--down)}
+form.inline{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+pre{white-space:pre-wrap;background:var(--bg);padding:12px;border-radius:8px;font-size:14px}
+.route{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-height:44px}
+.route:hover{border-color:var(--mute)}.route:focus-visible{outline:2px solid var(--acc);outline-offset:1px}.route.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.route b{font:700 18px "Barlow Condensed",Inter}.route b span{color:var(--acc)}.route small{color:var(--mute);font-size:12px}
+.mk{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600;background:var(--bg);border:1px solid var(--line)}
+.cfg{width:100%;font-size:14px}.cfg input{width:90px;min-height:38px;padding:6px 8px}.cfg td{white-space:normal}
+table.dense{font-size:13px}table.dense th,table.dense td{padding:6px 7px}table.dense th{font-size:11px}
+table.dense .name{min-width:150px;max-width:220px}table.dense .sk{gap:8px}table.dense .sk img,table.dense .sk i{width:40px;height:30px}
+table.dense .mk{font-size:11px;padding:1px 6px}table.dense small{font-size:11px}table.dense .tag{font-size:11px;padding:1px 6px}
+table.dense td.obs{white-space:normal;min-width:120px;max-width:190px;line-height:1.3}
+button.btn.sm{min-height:32px;min-width:32px;padding:4px 8px;font-size:15px}button.btn.sm.on{background:var(--acc);border-color:var(--acc);color:#1a1205}td.acts{white-space:nowrap}
+@media(min-width:1500px){table.dense{font-size:14px}}
+.routehead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:10px}.routehead b{font:600 18px Inter}
+.who{font-size:14px}body.ro #arbCfgBtn,body.ro td.acts,body.ro th.acts-h{display:none}
+.rangebar{position:relative;display:inline-block;width:90px;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--up),var(--warn),var(--down));vertical-align:middle}.rangebar i{position:absolute;top:-3px;width:4px;height:14px;margin-left:-2px;border-radius:2px;background:var(--ink)}
+#histRows tr{cursor:pointer}
+@media(max-width:600px){h1{font-size:26px}.kpi b{font-size:24px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><button type="button" class="burger" id="burger" aria-label="Abrir menu" aria-expanded="false" aria-controls="tabs"><span></span><span></span><span></span></button>
+  <div><h1>CS2 <span>Skin Tracker</span> <em id="secTitle">Mercado</em></h1><div class="muted" id="updated">Carregando…</div></div></div>
+  <form id="authBox" class="bar" style="margin:0" autocomplete="off">
+    <label class="muted" for="owner">Seu nome</label><input id="owner" maxlength="40" placeholder="ex.: Matheus" style="width:150px">
+    <span id="authState" class="muted"></span>
+  </form>
+</header>
+<section class="kpis" id="kpis"></section>
+<div class="scrim" id="scrim" hidden></div>
+<nav id="tabs" aria-label="Seções">
+  <div class="nav-h"><b>Menu</b><button type="button" class="btn" id="navClose" aria-label="Fechar menu">✕</button></div>
+  <small>Mercado</small>
+  <button data-tab="market" class="on"><i>📈</i>Mercado</button>
+  <button data-tab="hist"><i>📊</i>Tendências</button>
+  <small>Comprar e vender</small>
+  <button data-tab="routes"><i>🔀</i>Rotas</button>
+  <button data-tab="arb"><i>💰</i>Arbitragem</button>
+  <button data-tab="sim"><i>🧮</i>Simulador</button>
+  <small>Meu espaço</small>
+  <button data-tab="watch"><i>👁</i>Watchlist</button>
+  <button data-tab="port"><i>🎒</i>Carteira</button>
+  <button data-tab="trades"><i>🧾</i>Operações</button>
+  <button data-tab="weekly"><i>🎬</i>Conteúdo semanal</button>
+</nav>
+<main>
+  <section data-panel="market">
+    <form class="bar" id="filters">
+      <input id="q" type="search" placeholder="Buscar skin (ex.: AK-47 Redline)" style="flex:1 1 240px">
+      <select id="liq"><option value="3">≥ 3 vendas/7d</option><option value="10">≥ 10 vendas/7d</option><option value="0">Qualquer liquidez</option></select>
+    </form>
+    <div class="card"><div class="scroll"><table>
+      <thead id="mHead"><tr><th><button type="button" class="th" data-h="skin">Skin <b></b></button></th><th class="n"><button type="button" class="th" data-h="skinport_price">Skinport <b></b></button></th><th class="n"><button type="button" class="th" data-h="buff_price">Buff163 <b></b></button></th><th class="n"><button type="button" class="th" data-h="chg_24h">24h <b></b></button></th><th class="n"><button type="button" class="th" data-h="chg_7d">7d <b></b></button></th><th><button type="button" class="th" data-h="status" title="Status da variação mais negociada">Status <b></b></button></th><th class="n"><button type="button" class="th" data-h="sold_24h">Vendas 24h <b></b></button></th><th class="n"><button type="button" class="th" data-h="sold_7d">Vendas 7d <b></b></button></th><th class="n"><button type="button" class="th" data-h="skinport_listings">Anúncios <b></b></button></th><th class="n"><button type="button" class="th" data-h="supply_chg_7d">Oferta 7d <b></b></button></th></tr></thead>
+      <tbody id="rows"><tr><td colspan="10" class="empty">Carregando…</td></tr></tbody>
+    </table></div>
+    <div class="pager"><button class="btn" id="prev">← Anterior</button><span class="muted" id="pageInfo"></span><button class="btn" id="next">Próxima →</button></div></div>
+  </section>
+
+  <section data-panel="arb" hidden>
+    <p class="muted"><sup>*</sup> giro estimado pela Skinport (o site de venda não informa vendas). Cada linha diz <b>onde comprar</b> e <b>onde vender</b>. O lucro já desconta atrito de compra, taxa de venda, taxa de saque e o <b>risco da trava de 7 dias</b>. A lista vem ordenada por <b>lucro esperado por dia × confiança</b>. Toque em ⚙ para ajustar taxas e filtros.</p>
+    <div class="routehead" id="routeHead" hidden><button type="button" class="btn" id="routeBack">← Voltar para Rotas</button><b id="routeTitle"></b></div>
+    <div class="bar"><label class="muted" for="routeSel">Rota</label><select id="routeSel" style="flex:0 1 340px"></select><button type="button" class="btn" id="seeRoutes">🔀 Ver todas as rotas</button></div>
+    <div class="bar" id="arbFilter">
+      <button type="button" class="btn pri" data-v="comprar">Comprar</button>
+      <button type="button" class="btn" data-v="avaliar">Avaliar</button>
+      <button type="button" class="btn" data-v="verificar">Verificar</button>
+      <button type="button" class="btn" data-v="">Todas</button>
+      <span style="flex:1"></span>
+      <button type="button" class="btn" id="arbCfgBtn" aria-expanded="false">⚙ Taxas e margem</button>
+    </div>
+    <div class="card" id="arbCfg" hidden><div class="dlg-b"></div></div>
+    <div class="card"><div class="scroll"><table class="sortable dense">
+      <thead><tr><th>Skin</th><th class="n">Compra</th><th class="n">Venda</th><th class="n">Recebe</th><th class="n" title="Risco da trava de 7 dias">Risco</th><th class="n">Lucro</th><th class="n">Margem</th><th class="n" title="Confiança 0–100">Conf.</th><th class="n">Vend./dia</th><th class="n" title="Mediana 7d vs 30d">Tend.</th><th>Veredito</th><th class="nosort">Obs.</th><th class="nosort acts-h" title="☆ watchlist · ＋ registrar compra">Ações</th></tr></thead>
+      <tbody id="arbRows"></tbody></table></div></div>
+  </section>
+
+  <section data-panel="routes" hidden>
+    <p class="muted">Rotas de revenda agrupadas pelo site onde você <b>compra</b>. Toque numa rota para ver os itens. O <b>acerto</b> mede, 7 dias depois de cada sinal de compra, se a venda teria coberto o custo. <span class="pill c">n</span> = sinal de comprar, <span class="pill a">n</span> = para avaliar.</p>
+    <div class="rgrid" id="routesBox"><div class="card empty">Carregando…</div></div>
+  </section>
+
+  <section data-panel="sim" hidden>
+    <p class="muted">Diga quanto quer investir e o simulador monta a melhor cesta de compras com as oportunidades atuais, sem concentrar tudo num item nem comprar mais do que o mercado absorve.</p>
+    <form class="bar" id="simForm">
+      <label>Capital R$ <input name="cap" type="number" min="0" step="50" value="1000" style="width:130px"></label>
+      <label>Máx. por item % <input name="per" type="number" min="5" max="100" step="5" value="20" style="width:90px"></label>
+      <label>Confiança mín. <input name="conf" type="number" min="0" max="100" step="5" value="60" style="width:90px"></label>
+      <label><input name="eval" type="checkbox" style="width:auto;min-height:auto"> incluir "avaliar"</label>
+      <button class="btn pri">Simular</button>
+    </form>
+    <div id="simOut"></div>
+  </section>
+
+  <section data-panel="trades" hidden><div id="tradesBox"></div></section>
+
+  <section data-panel="hist" hidden>
+    <div class="bar"><select id="idxKind" aria-label="Índice"><option value="market">Mercado geral</option><option value="category">Por categoria</option><option value="weapon">Por arma</option></select><span class="muted">Índice de 12 meses (base 100), média semanal das variações de preço na Steam dos itens com ≥ 1 venda/dia.</span></div>
+    <div class="card"><div id="idxChart" class="fig"></div></div>
+    <h3 class="h3" style="margin-top:18px">Itens vs. último ano</h3>
+    <p class="muted">Preço atual da Steam comparado ao último ano (histórico do Mercado Steam). <b>Abaixo da média</b> = possível base de compra; <b>acima</b> = possível base de venda. <span id="histStatus"></span></p>
+    <div class="bar" id="histFilter">
+      <button type="button" class="btn pri" data-m="cheap">Abaixo da média de 1 ano</button>
+      <button type="button" class="btn" data-m="exp">Acima da média de 1 ano</button>
+      <button type="button" class="btn" data-m="ath">Mais longe do recorde</button>
+      <select id="histVol" aria-label="Liquidez"><option value="1">≥ 1 venda/dia</option><option value="5">≥ 5 vendas/dia</option><option value="20">≥ 20 vendas/dia</option><option value="0">Qualquer</option></select>
+      <select id="histCat" aria-label="Categoria"><option value="">Todas as categorias</option><option value="weapon">Armas</option><option value="knife">Facas</option><option value="gloves">Luvas</option><option value="case">Caixas</option><option value="sticker">Adesivos</option><option value="agent">Agentes</option></select>
+    </div>
+    <div class="card"><div class="scroll"><table class="sortable dense">
+      <thead><tr><th>Skin</th><th class="n">Steam agora</th><th class="n">Média 1 ano</th><th class="n">vs média</th><th>Faixa 1 ano</th><th class="n">Recorde</th><th class="n">vs recorde</th><th class="n">30d</th><th class="n">90d</th><th class="n">Vend./dia</th><th class="n">Skinport</th></tr></thead>
+      <tbody id="histRows"></tbody></table></div></div>
+  </section>
+
+
+  <section data-panel="watch" hidden><div id="watchBox"></div></section>
+  <section data-panel="port" hidden><div id="portBox"></div></section>
+  <section data-panel="weekly" hidden><div id="weeklyBox"></div></section>
+</main>
+
+<dialog id="dlg" aria-labelledby="dName"><div class="dlg-h"><div><h2 id="dName" style="margin:0;font-size:24px"></h2><small class="muted" id="dSub"></small></div><button class="btn" id="dClose">Fechar</button></div>
+<div class="dlg-b"><div class="sk-top"><div class="sk-art"><img id="dImg" alt="" hidden></div><aside class="sk-side"><div id="dSites"></div><div class="facts" id="dFacts"></div></aside></div>
+<div class="wearbar"><div id="dWears" class="wears"></div><div id="dToggles" class="toggles"></div></div>
+<div id="dChart" class="fig"></div><div id="dHist"></div><div id="dFloat"></div><div id="dActions" class="bar"></div></div></dialog>
+
+<script>
+{
+const SUPABASE_URL = "https://eokzepecriqdiqyxgzfj.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ylPHpNRgKciNl2u0G7gItQ_QR84xUcB"; // publishable (public) key; data protected by RLS
+// Session token (from login with name + SteamID) goes in the x-session header; the database checks it (RLS).
+let SESSION = null;
+try { SESSION = JSON.parse(localStorage.getItem("cs2session") || "null"); } catch {}
+const authFetch = (url, opts = {}) => { const h = new Headers(opts.headers || {}); if (SESSION?.token) h.set("x-session", SESSION.token); return fetch(url, { ...opts, headers: h }); };
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false }, global: { fetch: authFetch } });
+const PAGE = 50;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const brl = (v) => v == null ? "—" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const pct = (v) => v == null ? "—" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1).replace(".", ",")}%`;
+const cls = (v) => v == null ? "" : v > 0 ? "up" : v < 0 ? "down" : "";
+const num = (v) => v == null ? "—" : Number(v).toLocaleString("pt-BR");
+const LABEL = { alta: "Alta", baixa: "Baixa", estavel: "Estável", suspeito: "Suspeito", baixa_liquidez: "Baixa liquidez", sem_historico: "Sem histórico" };
+const tag = (s) => s ? `<span class="tag t-${esc(s)}">${esc(LABEL[s] ?? s)}</span>` : "—";
+const dark = () => matchMedia("(prefers-color-scheme: dark)").matches && document.documentElement.dataset.theme !== "light" || document.documentElement.dataset.theme === "dark";
+const plotLayout = (extra = {}) => ({ margin: { l: 50, r: 16, t: 10, b: 40 }, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: { color: dark() ? "#e6e9ee" : "#11151b", family: "Inter" }, xaxis: { type: "date", tickformat: "%d/%m", gridcolor: dark() ? "#262c36" : "#e3e6ea" }, yaxis: { gridcolor: dark() ? "#262c36" : "#e3e6ea" }, legend: { orientation: "h", y: -0.2 }, ...extra });
+
+let page = 0, current = [];
+// name -> Steam CDN image (images.json, built from ByMykel CSGO-API). Missing file (local open) = no images.
+const IMG_BASE = "https://community.akamai.steamstatic.com/economy/image/";
+let IMAGES = null;
+const imgKey = (n) => n.replace(/^(★ )?StatTrak™ /, "$1").replace(/^Souvenir /, "").replace(/ \((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$/, "");
+const imgUrl = (name, size = "96fx96f") => {
+  const v = IMAGES && (IMAGES[name] ?? IMAGES[imgKey(name)]);
+  if (!v) return null;
+  return /^https:\/\//.test(v) ? v : IMG_BASE + v + "/" + size;
+};
+const nameCell = (name) => { const u = imgUrl(name); return `<td class="name"><span class="sk">${u ? `<img loading="lazy" src="${esc(u)}" alt="">` : "<i></i>"}<span>${esc(name)}</span></span></td>`; };
+const getOwner = () => SESSION?.owner ?? "";
+// Tell the owner (Telegram) when a new name starts using the panel; idempotent, alerts only the first time.
+// Unlock = name + Steam profile link that the owner allowed. Without it the page is view-only.
+const profileKey = (v) => { const m = String(v).match(/steamcommunity\.com\/(id|profiles)\/([A-Za-z0-9_-]{2,64})/i); return m ? `${m[1].toLowerCase()}/${m[2]}` : /^7656119\d{10}$/.test(String(v).trim()) ? `profiles/${String(v).trim()}` : ""; };
+// Name lives in the header, the profile link in the Carteira tab. Nothing on the page explains the unlock.
+let PROFILE = "";
+try { $("owner").value = localStorage.getItem("cs2owner") ?? ""; PROFILE = localStorage.getItem("cs2profile") ?? ""; } catch {}
+function renderAuth() {
+  document.body.classList.toggle("ro", !getOwner());
+  $("authState").className = "up";
+  $("authState").innerHTML = getOwner() ? `🔓 <button type="button" class="btn sm" id="logoutBtn" title="Sair">Sair</button>` : "";
+}
+function requireLogin() { return !getOwner(); }
+async function tryLogin() {
+  const name = $("owner").value.trim(), link = PROFILE.trim();
+  try { localStorage.setItem("cs2owner", name); localStorage.setItem("cs2profile", link); } catch {}
+  if (SESSION && (SESSION.owner.toLowerCase() !== name.toLowerCase() || SESSION.link !== link)) await logout(false);
+  if (getOwner() || !name || !link) { renderAuth(); return; }
+  if (!profileKey(link)) { renderAuth(); return false; }
+  const { data, error } = await sb.rpc("login", { p_owner: name, p_profile: link });
+  if (error || !data?.token) { renderAuth(); return false; }
+  SESSION = { token: data.token, owner: data.owner, link };
+  try { localStorage.setItem("cs2session", JSON.stringify(SESSION)); } catch {}
+  renderAuth(); loaders[tab]();
+  return true;
+}
+async function logout(reload = true) {
+  await sb.rpc("logout").then(() => {}, () => {});
+  SESSION = null; try { localStorage.removeItem("cs2session"); } catch {}
+  renderAuth(); if (reload) loaders[tab]();
+}
+$("authBox").addEventListener("submit", (e) => { e.preventDefault(); tryLogin(); });
+$("authBox").addEventListener("change", () => tryLogin());
+$("authBox").addEventListener("click", (e) => { if (e.target.id === "logoutBtn") logout(); });
+renderAuth();
+// a stored token may have expired or been revoked
+if (SESSION?.token) sb.rpc("session_info").then(({ data }) => { if (!data?.owner) { SESSION = null; try { localStorage.removeItem("cs2session"); } catch {} renderAuth(); tryLogin(); } });
+else if ($("owner").value && PROFILE) tryLogin();
+
+// ------------------------------------------------ KPIs
+async function loadKpis() {
+  const statuses = ["alta", "baixa", "estavel", "suspeito"];
+  const counts = await Promise.all(statuses.map((s) => sb.from("item_trends").select("item_id", { count: "exact", head: true }).eq("source", 1).eq("status", s)));
+  const total = await sb.from("item_trends").select("item_id", { count: "exact", head: true }).eq("source", 1);
+  const last = await sb.from("opportunities").select("computed_at").order("computed_at", { ascending: false }).limit(1);
+  $("kpis").innerHTML = [["Skins monitoradas", total.count, ""], ...statuses.map((s, i) => [LABEL[s], counts[i].count, s])]
+    .map(([l, v, st], i) => `<button type="button" class="kpi" data-st="${st}" title="Ver ${esc(l.toLowerCase())} na aba Mercado"><b class="${i === 1 ? "up" : i === 2 ? "down" : ""}">${num(v)}</b><small>${esc(l)} →</small></button>`).join("");
+  markKpi();
+  const at = last.data?.[0]?.computed_at;
+  $("updated").textContent = at ? `Atualizado ${new Date(at).toLocaleString("pt-BR")} · preços Skinport a cada 10 min, demais sites de hora em hora, tendências a cada 3 h` : "Sem dados ainda";
+}
+
+// KPI cards filter the market table by status (all liquidity, so the count matches the card).
+function markKpi() { const st = STATUS_MODES[hs.status] ?? ""; document.querySelectorAll("#kpis .kpi").forEach((k) => k.classList.toggle("on", tab === "market" && k.dataset.st === st && (st !== "" || hs.kpiAll))); }
+$("kpis").addEventListener("click", (e) => {
+  const k = e.target.closest(".kpi"); if (!k) return;
+  hs.status = Math.max(0, STATUS_MODES.indexOf(k.dataset.st || null)); hs.skin = 0; hs.kpiAll = !k.dataset.st;
+  $("liq").value = "0"; $("q").value = ""; page = 0; renderHead(); go("market");
+});
+
+// ------------------------------------------------ Market table
+// Header controls: click cycles through the modes of each column.
+const SKIN_MODES = [null, { label: "A–Z" }, { label: "Armas", cat: "weapon" }, { label: "Agentes", cat: "agent" }, { label: "Caixas", cat: "case" }, { label: "Grafites", graffiti: true }];
+const STATUS_MODES = [null, "alta", "baixa", "estavel", "suspeito", "baixa_liquidez"];
+const hs = { skin: 0, status: 0, sortCol: "sold_7d", sortDir: "desc" };
+function renderHead() {
+  for (const b of document.querySelectorAll("#mHead .th")) {
+    const h = b.dataset.h; let txt = "↕", on = false;
+    if (h === "skin") { const m = SKIN_MODES[hs.skin]; if (m) { txt = m.label === "A–Z" ? "A–Z ▲" : m.label; on = true; } }
+    else if (h === "status") { const m = STATUS_MODES[hs.status]; if (m) { txt = LABEL[m]; on = true; } }
+    else if (hs.sortCol === h) { txt = hs.sortDir === "desc" ? "▼" : "▲"; on = true; }
+    b.querySelector("b").textContent = txt; b.classList.toggle("on", on);
+    b.title = h === "skin" ? "Clique: A–Z → Armas → Agentes → Caixas → Grafites → Todos" : h === "status" ? "Clique: Alta → Baixa → Estável → Suspeito → Baixa liquidez → Todos" : "Clique: maior → menor → menor → maior → padrão";
+  }
+}
+$("mHead").addEventListener("click", (e) => {
+  const b = e.target.closest(".th"); if (!b) return;
+  const h = b.dataset.h;
+  if (h === "skin") hs.skin = (hs.skin + 1) % SKIN_MODES.length;
+  else if (h === "status") hs.status = (hs.status + 1) % STATUS_MODES.length;
+  else if (hs.sortCol === h && hs.sortDir === "desc") hs.sortDir = "asc";
+  else if (hs.sortCol === h) { hs.sortCol = "sold_7d"; hs.sortDir = "desc"; }
+  else { hs.sortCol = h; hs.sortDir = "desc"; }
+  if (h === "status") hs.kpiAll = false;
+  page = 0; renderHead(); loadMarket(); markKpi();
+});
+
+async function loadMarket() {
+  const q = $("q").value.trim(), liq = +$("liq").value;
+  const skin = SKIN_MODES[hs.skin], st = STATUS_MODES[hs.status];
+  // One row per skin (all wears / StatTrak / Souvenir grouped); the dialog shows the variants.
+  let req = sb.from("market_groups").select("*", { count: "exact" });
+  if (q) for (const w of q.split(/\s+/)) req = req.ilike("market_hash_name", `%${w}%`);
+  if (skin?.cat) req = req.eq("category", skin.cat);
+  if (skin?.graffiti) req = req.ilike("market_hash_name", "%Graffiti |%");
+  if (st) req = req.contains("statuses", [st]);
+  if (liq && !skin?.graffiti && skin?.cat !== "agent") req = req.gte("sold_7d", liq);
+  const userSort = hs.sortCol !== "sold_7d" || hs.sortDir !== "desc";
+  if (skin && skin.label === "A–Z" && !userSort) req = req.order("market_hash_name", { ascending: true });
+  else req = req.order(hs.sortCol, { ascending: hs.sortDir === "asc", nullsFirst: false });
+  if (skin && skin.label !== "A–Z" && !userSort) req = req.order("market_hash_name", { ascending: true });
+  req = req.range(page * PAGE, page * PAGE + PAGE - 1);
+  const { data, count, error } = await req;
+  if (error) { $("rows").innerHTML = `<tr><td colspan="10" class="empty err">${esc(error.message)}</td></tr>`; return; }
+  current = data;
+  const from = (g, v) => g.n_variants > 1 && v != null ? `<small class="muted">a partir de</small><br>${brl(v)}` : brl(v);
+  const sub = (g) => {
+    const p = [];
+    if (g.wears?.length) p.push(`${g.wears.length} desgaste${g.wears.length > 1 ? "s" : ""}`);
+    if (g.n_variants > (g.wears?.length || 1)) p.push("versões especiais");
+    return p.join(" · ");
+  };
+  $("rows").innerHTML = data.length ? data.map((g, i) => { const u = imgUrl(g.rep_name) ?? imgUrl(g.market_hash_name); return `<tr data-i="${i}">
+    <td class="name"><span class="sk">${u ? `<img loading="lazy" src="${esc(u)}" alt="">` : "<i></i>"}<span>${esc(g.market_hash_name)}${sub(g) ? `<br><small class="muted">${esc(sub(g))}</small>` : ""}</span></span></td>
+    <td class="n">${from(g, g.skinport_price)}</td><td class="n">${from(g, g.buff_price)}</td>
+    <td class="n ${cls(g.chg_24h)}">${pct(g.chg_24h)}</td><td class="n ${cls(g.chg_7d)}">${pct(g.chg_7d)}</td><td>${st && g.status !== st ? `${tag(st)}<br><small class="muted">em parte das variações</small>` : tag(g.status)}</td>
+    <td class="n">${num(g.sold_24h)}</td><td class="n">${num(g.sold_7d)}</td><td class="n">${num(g.skinport_listings)}</td>
+    <td class="n ${cls(-(g.supply_chg_7d ?? 0))}">${pct(g.supply_chg_7d)}</td></tr>`; }).join("")
+    : `<tr><td colspan="10" class="empty">Nenhuma skin com esses filtros.</td></tr>`;
+  $("pageInfo").textContent = `${num(count)} skins · página ${page + 1} de ${Math.max(1, Math.ceil(count / PAGE))}`;
+  $("prev").disabled = page === 0; $("next").disabled = (page + 1) * PAGE >= count;
+}
+
+// ------------------------------------------------ Skin dialog: picture, price on every site, wear tabs, StatTrak/Souvenir
+const WEARS = [["Factory New", "Nova de Fábrica"], ["Minimal Wear", "Pouco Usada"], ["Field-Tested", "Testada em Campo"], ["Well-Worn", "Bem Desgastada"], ["Battle-Scarred", "Veterana de Guerra"]];
+const WEAR_PT = Object.fromEntries(WEARS);
+const SITE_ORDER = [1, 2, 4, 5, 3];
+const dlg = { variants: [], prices: {}, sel: null, kind: "normal", group: null, seq: 0 };
+const kindOf = (v) => v.souvenir ? "souvenir" : v.stattrak ? "stattrak" : "normal";
+const bestAsk = (id) => { const ps = (dlg.prices[id] ?? []).filter((p) => p.source !== 3).map((p) => p.price_min).filter((x) => x > 0); return ps.length ? Math.min(...ps) : null; };
+let SOURCES = null;
+const getSources = async () => SOURCES ??= ((await sb.from("sources").select("id,label,name,can_buy,can_sell").order("id")).data ?? []);
+
+async function openSkin(g) {
+  const seq = ++dlg.seq;
+  dlg.group = g; dlg.variants = []; dlg.prices = {};
+  $("dName").textContent = g.market_hash_name; $("dSub").textContent = "Carregando variações…";
+  for (const id of ["dSites", "dFacts", "dWears", "dToggles", "dChart", "dHist", "dFloat", "dActions"]) $(id).innerHTML = "";
+  { const u = imgUrl(g.rep_name ?? g.market_hash_name, "512fx384f"); $("dImg").hidden = !u; if (u) $("dImg").src = u; }
+  if (!$("dlg").open) { $("dlg").showModal(); history.pushState({ ...navState(), dlg: true }, "", location.hash); }
+  const { data: vs, error } = await sb.from("v_market").select("*").eq("group_key", g.group_key).limit(60);
+  if (seq !== dlg.seq) return;
+  if (error) { $("dSub").textContent = error.message; return; }
+  dlg.variants = vs ?? [];
+  const { data: pr } = await sb.rpc("item_prices", { p_item_ids: dlg.variants.map((v) => v.item_id) });
+  if (seq !== dlg.seq) return;
+  for (const p of pr ?? []) (dlg.prices[p.item_id] ??= []).push(p);
+  selectVariant(dlg.variants.find((v) => v.item_id === g.rep_item_id) ?? dlg.variants[0]);
+}
+
+function selectVariant(v) {
+  if (!v) { $("dSub").textContent = "Sem dados de preço."; return; }
+  dlg.sel = v; dlg.kind = kindOf(v);
+  $("dName").textContent = v.market_hash_name;
+  $("dSub").textContent = [WEAR_PT[v.wear], v.stattrak && "StatTrak™", v.souvenir && "Souvenir", dlg.variants.length > 1 && `${dlg.variants.length} variações`].filter(Boolean).join(" · ");
+  const ps = [...(dlg.prices[v.item_id] ?? [])].sort((a, b) => SITE_ORDER.indexOf(a.source) - SITE_ORDER.indexOf(b.source));
+  const best = bestAsk(v.item_id);
+  $("dSites").innerHTML = `<h3 class="h3">Preço por site</h3>` + (ps.length ? ps.map((p) => {
+    const val = p.source === 3 ? (p.median_7d ?? p.price_median) : p.price_min;
+    const isBest = p.source !== 3 && val != null && val === best;
+    const what = p.source === 3 ? "mediana de vendas 7d" : p.source === 1 ? `menor anúncio${p.sold_7d ? ` · ${p.sold_7d} vendas/7d` : ""}` : "menor anúncio";
+    return `<div class="site ${isBest ? "best" : ""}"><span><b>${esc(p.market)}</b>${isBest ? ` <span class="tag t-alta">mais barato</span>` : ""}<small>${what}${p.buy_order ? ` · oferta de compra ${brl(p.buy_order)}` : ""}</small></span><strong>${brl(val)}</strong></div>`;
+  }).join("") : `<p class="muted">Sem preços recentes para esta variação.</p>`);
+  $("dFacts").innerHTML = [["Status", tag(v.status)], ["Vendas 7d", num(v.sold_7d)], ["24h", `<span class="${cls(v.chg_24h)}">${pct(v.chg_24h)}</span>`], ["7d", `<span class="${cls(v.chg_7d)}">${pct(v.chg_7d)}</span>`],
+    ["Previsão 7d", v.forecast7 == null ? "—" : brl(v.forecast7)], ["Faixa 95%", v.forecast_lo == null ? "—" : `${brl(v.forecast_lo)} – ${brl(v.forecast_hi)}`]]
+    .map(([l, x]) => `<div><small class="muted">${esc(l)}</small><b>${x}</b></div>`).join("");
+  const same = dlg.variants.filter((x) => kindOf(x) === dlg.kind);
+  $("dWears").innerHTML = dlg.variants.some((x) => x.wear) ? WEARS.map(([w, pt]) => {
+    const x = same.find((y) => y.wear === w), p = x ? (bestAsk(x.item_id) ?? x.skinport_price ?? x.buff_price) : null;
+    return `<button type="button" class="wear ${x && x.item_id === v.item_id ? "on" : ""}" ${x ? `data-id="${x.item_id}"` : "disabled"} aria-pressed="${x && x.item_id === v.item_id}"><small>${pt}</small><b>${x ? brl(p) : "Indisponível"}</b></button>`;
+  }).join("") : "";
+  const kinds = new Set(dlg.variants.map(kindOf));
+  $("dToggles").innerHTML = kinds.size > 1 ? [["normal", "Normal"], ["stattrak", "StatTrak™"], ["souvenir", "Souvenir"]].filter(([k]) => kinds.has(k))
+    .map(([k, l]) => `<button type="button" class="btn ${k === dlg.kind ? "pri" : ""}" data-kind="${k}" aria-pressed="${k === dlg.kind}">${l}</button>`).join("") : "";
+  renderActions(v);
+  loadFloat(v.item_id);
+  drawChart(v); drawSteamHistory(v);
+}
+$("dWears").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) selectVariant(dlg.variants.find((v) => v.item_id === +b.dataset.id)); });
+$("dToggles").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-kind]"); if (!b) return;
+  const cand = dlg.variants.filter((v) => kindOf(v) === b.dataset.kind);
+  selectVariant(cand.find((v) => v.wear === dlg.sel?.wear) ?? cand.sort((a, c) => (c.sold_7d ?? 0) - (a.sold_7d ?? 0))[0]);
+});
+
+async function renderActions(v) {
+  if (!getOwner()) { $("dActions").innerHTML = ""; return; }
+  const src = (await getSources()).filter((s) => s.can_buy);
+  $("dActions").innerHTML = `<form class="inline" id="wForm"><input id="wAbove" type="number" step="0.01" placeholder="Avisar acima de R$"><input id="wBelow" type="number" step="0.01" placeholder="Avisar abaixo de R$"><button class="btn pri">Adicionar à watchlist</button></form>
+    <form class="inline" id="hForm"><input id="hQty" type="number" min="1" value="1" style="width:90px" aria-label="Quantidade"><input id="hPrice" type="number" step="0.01" placeholder="Preço pago R$"><button class="btn">Adicionar à carteira</button></form>
+    <form class="inline" id="tForm"><select id="tSrc" aria-label="Comprei em">${src.map((s) => `<option value="${s.id}">${esc(s.label ?? s.name)}</option>`).join("")}</select><input id="tPrice" type="number" step="0.01" placeholder="Paguei R$" required><button class="btn">Registrar compra (operação)</button></form>`;
+}
+$("dActions").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const v = dlg.sel; if (!v) return;
+  let res;
+  if (e.target.id === "wForm") res = await sb.from("watchlist").upsert({ owner: getOwner(), item_id: v.item_id, target_above: +$("wAbove").value || null, target_below: +$("wBelow").value || null });
+  else if (e.target.id === "hForm") {
+    if (!$("hPrice").value || !(+$("hPrice").value >= 0)) { $("hPrice").focus(); return; }
+    res = await sb.from("holdings").insert({ owner: getOwner(), item_id: v.item_id, qty: Math.max(1, +$("hQty").value | 0), buy_price_brl: +$("hPrice").value });
+  } else {
+    if (!(+$("tPrice").value > 0)) { $("tPrice").focus(); return; }
+    res = await sb.from("trades").insert({ owner: getOwner(), item_id: v.item_id, buy_source: +$("tSrc").value, buy_price: +$("tPrice").value });
+  }
+  e.target.querySelector(".msg")?.remove();
+  e.target.insertAdjacentHTML("beforeend", res.error ? `<span class="err msg">${esc(res.error.message)}</span>` : `<span class="up msg">Salvo ✓</span>`);
+});
+
+async function drawChart(v) {
+  const id = v.item_id;
+  const [{ data: hist }, { data: ev }] = await Promise.all([
+    sb.from("price_daily").select("day,source,price_close").eq("item_id", id).order("day"),
+    sb.from("market_events").select("day,title").gte("day", new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)),
+  ]);
+  if (dlg.sel?.item_id !== id) return;
+  const series = [1, 2].map((s) => { const h = (hist ?? []).filter((x) => x.source === s); return { x: h.map((x) => x.day), y: h.map((x) => x.price_close), name: s === 1 ? "Skinport" : "Buff163", mode: "lines+markers", line: { color: s === 1 ? "#e8912d" : "#4c8bf5" } }; }).filter((t) => t.x.length);
+  if (v.forecast7 != null && series[0]) {
+    const lastDay = series[0].x.at(-1), f = new Date(new Date(lastDay).getTime() + 7 * 864e5).toISOString().slice(0, 10);
+    series.push({ x: [lastDay, f], y: [series[0].y.at(-1), v.forecast7], name: "Tendência 7d", mode: "lines", line: { dash: "dot", color: "#e8912d" } });
+  }
+  const shapes = (ev ?? []).map((e) => ({ type: "line", x0: e.day, x1: e.day, yref: "paper", y0: 0, y1: 1, line: { color: "#8b95a5", dash: "dot", width: 1 } }));
+  if (!series.length) { $("dChart").innerHTML = `<div class="empty">Histórico começa a aparecer após a primeira coleta diária.</div>`; return; }
+  $("dChart").innerHTML = "";
+  Plotly.newPlot("dChart", series, plotLayout({ shapes, xaxis: { type: "date", tickformat: "%d/%m", dtick: 864e5, gridcolor: dark() ? "#262c36" : "#e3e6ea" }, yaxis: { tickprefix: "R$ ", gridcolor: dark() ? "#262c36" : "#e3e6ea" } }), { displayModeBar: false, responsive: true });
+}
+
+// CSFloat: Doppler phase + float/pattern of the cheapest listings.
+const wearOf = (f) => f == null ? "—" : f < 0.07 ? "FN" : f < 0.15 ? "MW" : f < 0.38 ? "FT" : f < 0.45 ? "WW" : "BS";
+async function loadFloat(itemId) {
+  $("dFloat").innerHTML = "";
+  const { data: dop } = await sb.from("doppler_prices").select("source,phase,price,buy_order,updated_at").eq("item_id", itemId);
+  const SRC = { 2: "Buff163", 4: "CSFloat" }, bySrc = {};
+  for (const p of dop ?? []) if (p.price != null || p.buy_order != null) (bySrc[p.source] ??= []).push(p);
+  const dopHtml = Object.entries(bySrc).map(([sId, ps]) => `<h3 style="margin:14px 0 6px;font:600 18px 'Barlow Condensed',Inter">Preço por fase · ${esc(SRC[sId] ?? sId)}</h3><div class="facts">${ps.sort((a, b) => (a.price ?? 9e9) - (b.price ?? 9e9))
+    .map((p) => `<div><small class="muted">${esc(p.phase)}</small><b>${brl(p.price)}</b><small class="muted">oferta de compra ${brl(p.buy_order)}</small></div>`).join("")}</div>`).join("");
+  const { data } = await sb.from("csfloat_listings").select("price_brl,float_value,paint_seed,phase,ts").eq("item_id", itemId).order("price_brl").limit(200);
+  if (!data?.length) { $("dFloat").innerHTML = dopHtml; return; }
+  const phases = {};
+  for (const l of data) if (l.phase) (phases[l.phase] ??= []).push(l.price_brl);
+  const phaseHtml = Object.keys(phases).length ? `<div class="facts">${Object.entries(phases).sort((a, b) => Math.min(...a[1]) - Math.min(...b[1]))
+    .map(([ph, ps]) => `<div><small class="muted">${esc(ph)} · ${ps.length} anúncios</small><b>${brl(Math.min(...ps))}</b></div>`).join("")}</div>` : "";
+  const lowFloat = data.filter((l) => l.float_value != null).sort((a, b) => a.float_value - b.float_value)[0];
+  const rows = data.slice(0, 8).map((l) => `<tr><td class="n">${brl(l.price_brl)}</td><td class="n">${l.float_value == null ? "—" : l.float_value.toFixed(6)}</td><td>${wearOf(l.float_value)}</td><td class="n">${l.paint_seed ?? "—"}</td><td>${esc(l.phase ?? "—")}</td></tr>`).join("");
+  $("dFloat").innerHTML = dopHtml + `<h3 style="margin:14px 0 6px;font:600 18px 'Barlow Condensed',Inter">CSFloat · ${data.length} anúncios <small class="muted" style="font:400 12px Inter">atualizado ${new Date(data[0].ts).toLocaleString("pt-BR")}</small></h3>
+    ${phaseHtml}${lowFloat ? `<p class="muted">Menor float à venda: <b>${lowFloat.float_value.toFixed(6)}</b> por ${brl(lowFloat.price_brl)}</p>` : ""}
+    <div class="scroll"><table class="sortable"><thead><tr><th class="n">Preço</th><th class="n">Float</th><th>Desgaste</th><th class="n">Pattern</th><th>Fase</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+// ------------------------------------------------ Arbitrage (rotas compra → venda)
+let arbVerdict = "comprar", arbRoute = null; // arbRoute = "buy-sell" ids
+const VERDICT = { comprar: ["Comprar", "t-alta"], avaliar: ["Avaliar", "t-estavel"], verificar: ["Verificar", "t-suspeito"] };
+const pctIn = (v) => v == null ? "" : +(v * 100).toFixed(2);
+let ROUTES = [];
+async function fetchRoutes() {
+  const { data, error } = await sb.from("v_routes").select("*");
+  if (error) throw error;
+  ROUTES = (data ?? []).sort((a, b) => b.n_comprar - a.n_comprar || (b.best_margin ?? -1) - (a.best_margin ?? -1));
+  return ROUTES;
+}
+function setRouteTitle() {
+  const r = arbRoute && ROUTES.find((x) => `${x.buy_source}-${x.sell_source}` === arbRoute);
+  $("routeHead").hidden = !arbRoute;
+  if (arbRoute) $("routeTitle").innerHTML = r ? `Comprar em <span class="mk">${esc(r.buy_market)}</span> → vender em <span class="mk">${esc(r.sell_market)}</span>` : "Rota selecionada";
+}
+async function loadRouteSel() {
+  try { await fetchRoutes(); } catch (e) { $("routeSel").innerHTML = `<option>${esc(e.message)}</option>`; return; }
+  const n = (r) => arbVerdict ? r[`n_${arbVerdict}`] : r.n_comprar + r.n_avaliar + r.n_verificar;
+  $("routeSel").innerHTML = `<option value="">Todas as rotas (${num(ROUTES.reduce((t, r) => t + n(r), 0))})</option>` +
+    ROUTES.map((r) => `<option value="${r.buy_source}-${r.sell_source}" ${arbRoute === `${r.buy_source}-${r.sell_source}` ? "selected" : ""}>${esc(r.buy_market)} → ${esc(r.sell_market)} (${n(r)})</option>`).join("");
+  setRouteTitle();
+}
+async function loadRoutesPage() {
+  let ACC = {};
+  try { const [, acc] = await Promise.all([fetchRoutes(), sb.from("v_route_accuracy").select("*")]); for (const a of acc.data ?? []) ACC[`${a.buy_source}-${a.sell_source}`] = a; } catch (e) { $("routesBox").innerHTML = `<div class="card empty err">${esc(e.message)}</div>`; return; }
+  const groups = {};
+  for (const r of ROUTES) (groups[r.buy_market] ??= []).push(r);
+  const sum = (rs) => rs.reduce((t, r) => t + r.n_comprar, 0);
+  const order = Object.entries(groups).sort((a, b) => sum(b[1]) - sum(a[1]));
+  $("routesBox").innerHTML = order.map(([buy, rs]) => `<div class="card rcard"><div class="dlg-h"><div><small>Comprar em</small><h3>${esc(buy)}</h3></div>
+      <small>${sum(rs)} sinais de compra</small></div>
+    ${rs.map((r) => `<button type="button" class="rrow ${r.n_comprar ? "" : "dim"}" data-r="${r.buy_source}-${r.sell_source}">
+      <b>→ vender em ${esc(r.sell_market)}</b><span class="go">ver itens ›</span>
+      <small><span class="pill c">${r.n_comprar}</span><span class="pill a">${r.n_avaliar}</span> melhor margem ${pct(r.best_margin)} · até ${brl(r.best_profit)}/un.</small>
+      <small>confiança média ${r.avg_confidence ?? "—"}${r.n_guaranteed ? ` · ${r.n_guaranteed} com saída garantida` : ""} · ${(() => { const a = ACC[`${r.buy_source}-${r.sell_source}`]; return a?.evaluated ? `<b class="${a.hit_rate >= 60 ? "up" : "down"}">acerto ${String(a.hit_rate).replace(".", ",")}%</b> em ${a.evaluated} sinais` : a?.signals ? `acerto: aguardando 7 dias (${a.signals} sinais)` : "acerto: sem sinais ainda"; })()}</small></button>`).join("")}</div>`).join("")
+    || `<div class="card empty">Nenhuma rota com lucro agora. A lista é recalculada a cada coleta.</div>`;
+}
+$("routesBox").addEventListener("click", (e) => {
+  const b = e.target.closest(".rrow"); if (!b) return;
+  const r = ROUTES.find((x) => `${x.buy_source}-${x.sell_source}` === b.dataset.r);
+  arbRoute = b.dataset.r; arbVerdict = r?.n_comprar ? "comprar" : "avaliar";   // only the indicated items of this route
+  NAV.cameFromRoutes = true; go("arb");
+});
+$("seeRoutes").addEventListener("click", () => go("routes"));
+$("routeBack").addEventListener("click", () => { if (history.state?.tab === "arb" && history.length > 1 && NAV.cameFromRoutes) history.back(); else go("routes"); });
+$("routeSel").addEventListener("change", () => { arbRoute = $("routeSel").value || null; pushNav(true); loadArb(); });
+async function loadArb() {
+  setRouteTitle();
+  document.querySelectorAll("#arbFilter button[data-v]").forEach((b) => b.classList.toggle("pri", b.dataset.v === arbVerdict));
+  loadRouteSel();
+  let req = sb.from("opportunities").select("*");
+  if (arbVerdict) req = req.eq("verdict", arbVerdict);
+  if (arbRoute) { const [bs, ss] = arbRoute.split("-"); req = req.eq("buy_source", +bs).eq("sell_source", +ss); }
+  const { data, error } = await req.order("score", { ascending: false, nullsFirst: false }).limit(200);
+  // Ranked by score = profit/unit × sales/day (capped) × confidence — expected profit per day, risk-weighted.
+  const rows = data ?? [];
+  // Persisted button state: what this person already watches / already registered as bought.
+  ARB_WATCH = new Set(); ARB_OPEN = new Set();
+  if (getOwner() && rows.length) {
+    const ids = [...new Set(rows.map((o) => o.item_id))];
+    const [w, t] = await Promise.all([
+      sb.from("watchlist").select("item_id").eq("owner", getOwner()).in("item_id", ids),
+      sb.from("trades").select("item_id,buy_source,sell_source").eq("owner", getOwner()).is("sell_price", null).in("item_id", ids)]);
+    for (const x of w.data ?? []) ARB_WATCH.add(x.item_id);
+    for (const x of t.data ?? []) ARB_OPEN.add(`${x.item_id}-${x.buy_source}-${x.sell_source}`);
+  }
+  ARB_ROWS = rows;
+  clearSort($("arbRows"));
+  const conf = (c) => c == null ? "—" : `<span class="conf ${c >= 70 ? "hi" : c >= 50 ? "mid" : "lo"}" title="Confiança: giro, volatilidade, tendência, qualidade da saída e idade do dado">${c}</span>`;
+  $("arbRows").innerHTML = error ? `<tr><td colspan="13" class="empty err">${esc(error.message)}</td></tr>`
+    : rows.length ? rows.map((o, i) => `<tr>${nameCell(o.market_hash_name)}
+      <td class="n" data-v="${o.buy_price}"><span class="mk">${esc(o.buy_market)}</span><br>${brl(o.buy_price)}${o.buy_cost > o.buy_price + 0.005 ? `<br><small class="muted">custo ${brl(o.buy_cost)}</small>` : ""}</td>
+      <td class="n" data-v="${o.exit_price}" title="${esc(o.exit_basis)}"><span class="mk">${esc(o.sell_market)}</span><br>${brl(o.exit_price)}<br><small class="muted">${o.exit_basis === "mediana de vendas 7d" ? "mediana 7d" : "−2% do anúncio"}</small></td>
+      <td class="n" data-v="${o.received}">${brl(o.received)}${o.bid_exit ? `<br><small class="muted">oferta ${brl(o.bid_exit)}</small>` : ""}</td>
+      <td class="n down" data-v="${o.hold_risk ?? 0}">${o.hold_risk ? "−" + brl(o.hold_risk) : "—"}</td>
+      <td class="n up">${brl(o.net_profit)}</td><td class="n up">${pct(o.margin)}</td>
+      <td class="n" data-v="${o.confidence ?? ""}">${conf(o.confidence)}</td>
+      <td class="n" data-v="${o.sold_per_day ?? ""}" title="${esc(o.liquidity_basis ?? "")}">${o.sold_per_day == null ? "—" : String(o.sold_per_day).replace(".", ",")}${o.sell_source === 1 ? "" : `<sup class="muted" title="${esc(o.liquidity_basis ?? "")}">*</sup>`}</td>
+      <td class="n ${cls(o.trend_7_30)}">${pct(o.trend_7_30)}</td>
+      <td><span class="tag ${VERDICT[o.verdict]?.[1] ?? ""}">${esc(VERDICT[o.verdict]?.[0] ?? o.verdict)}</span>${o.guaranteed ? `<br><span class="tag t-alta" title="Lucro mesmo vendendo para a maior oferta de compra">garantida</span>` : ""}</td>
+      <td class="obs"><small class="muted">${(o.notes ?? []).map(esc).join(" · ") || "—"}</small></td>
+      <td class="acts">${actBtns(o, i)}</td></tr>`).join("")
+    : `<tr><td colspan="13" class="empty">Nenhuma oportunidade nessa rota/categoria agora. A lista é recalculada a cada coleta.</td></tr>`;
+}
+let ARB_ROWS = [], ARB_WATCH = new Set(), ARB_OPEN = new Set();
+const openKey = (o) => `${o.item_id}-${o.buy_source}-${o.sell_source}`;
+function actBtns(o, i) {
+  const w = ARB_WATCH.has(o.item_id), t = ARB_OPEN.has(openKey(o));
+  return `<button type="button" class="btn sm ${w ? "on" : ""}" data-watch="${i}" aria-pressed="${w}" title="${w ? "Na sua watchlist — clique para remover" : "Adicionar à watchlist"}">${w ? "★" : "☆"}</button>
+    <button type="button" class="btn sm ${t ? "on" : ""}" data-trade="${i}" aria-pressed="${t}" title="${t ? "Compra registrada — clique para ver em Operações" : "Registrar que comprei por esta rota (vai para Operações)"}">${t ? "✓" : "＋"}</button>`;
+}
+function needName(b) {
+  if (getOwner()) return false;
+  requireLogin(); return true;
+}
+$("arbRows").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-watch],[data-trade]"); if (!b || needName(b)) return;
+  const o = ARB_ROWS[+(b.dataset.watch ?? b.dataset.trade)], cell = b.closest("td");
+  b.disabled = true;
+  let error;
+  if (b.dataset.watch != null) {
+    ({ error } = ARB_WATCH.has(o.item_id)
+      ? await sb.from("watchlist").delete().eq("owner", getOwner()).eq("item_id", o.item_id)
+      : await sb.from("watchlist").upsert({ owner: getOwner(), item_id: o.item_id }));
+    if (!error) ARB_WATCH.has(o.item_id) ? ARB_WATCH.delete(o.item_id) : ARB_WATCH.add(o.item_id);
+  } else {
+    if (ARB_OPEN.has(openKey(o))) { go("trades"); return; }
+    ({ error } = await sb.from("trades").insert({ owner: getOwner(), item_id: o.item_id, buy_source: o.buy_source, buy_price: o.buy_price, sell_source: o.sell_source, predicted_profit: o.net_profit, note: `rota ${o.buy_market} → ${o.sell_market}` }));
+    if (!error) ARB_OPEN.add(openKey(o));
+  }
+  if (error) { b.disabled = false; b.textContent = "!"; b.title = error.message; return; }
+  // same item can appear in several routes: refresh every row of it
+  document.querySelectorAll("#arbRows td.acts").forEach((td) => { const j = +td.querySelector("[data-watch]").dataset.watch; if (ARB_ROWS[j].item_id === o.item_id) td.innerHTML = actBtns(ARB_ROWS[j], j); });
+});
+$("arbFilter").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; arbVerdict = b.dataset.v; pushNav(true); loadArb(); });
+
+// Settings: per-market fees + global margin/risk (RPCs validate ranges and recompute the list).
+async function loadArbCfg() {
+  const box = $("arbCfg").firstElementChild;
+  const [{ data: src, error: e1 }, { data: st, error: e2 }] = await Promise.all([
+    sb.from("sources").select("id,label,name,sell_fee,buy_friction,withdraw_fee,reversal_risk,can_buy,can_sell,cash_out,note").order("id"),
+    sb.from("arb_settings").select("*").eq("id", 1).maybeSingle()]);
+  if (e1 || e2) { box.innerHTML = `<p class="err">${esc((e1 || e2).message)}</p>`; return; }
+  const { data: needPin } = await sb.rpc("settings_pin_required");
+  box.innerHTML = `${needPin ? `<div class="bar"><label>PIN das configurações <input id="cfgPin" type="password" inputmode="numeric" autocomplete="off" style="width:120px"></label></div>` : ""}<form id="cfgGlobal" class="inline" style="margin-bottom:12px">
+      <label>Margem mínima % <input name="min" type="number" step="0.5" min="0" max="100" value="${pctIn(st.min_margin)}"></label>
+      <label>Margem p/ "Comprar" % <input name="buy" type="number" step="0.5" min="0" max="100" value="${pctIn(st.buy_margin)}"></label>
+      <label><input name="hold" type="checkbox" ${st.hold_risk ? "checked" : ""} style="width:auto;min-height:auto"> Descontar risco da trava 7d</label>
+      <label>Peso do risco <input name="k" type="number" step="0.1" min="0" max="3" value="${st.risk_k}"></label>
+      <label>Confiança mín. p/ "Comprar" <input name="conf" type="number" step="5" min="0" max="100" value="${st.min_confidence ?? 60}"></label>
+      <button class="btn pri">Salvar</button><span class="muted" data-msg></span></form>
+    <div class="scroll"><table class="cfg"><thead><tr><th>Mercado</th><th class="n">Taxa de venda %</th><th class="n">Atrito na compra %</th><th class="n">Taxa de saque %</th><th class="n">Risco reversão %</th><th>Compro aqui</th><th>Vendo aqui</th><th></th></tr></thead><tbody>
+    ${(src ?? []).map((m) => `<tr data-id="${m.id}"><td><b>${esc(m.label ?? m.name)}</b><br><small class="muted">${esc(m.note ?? "")}</small></td>
+      <td class="n"><input data-f="sell" type="number" step="0.5" min="0" max="50" value="${pctIn(m.sell_fee)}"></td>
+      <td class="n"><input data-f="buy" type="number" step="0.5" min="0" max="50" value="${pctIn(m.buy_friction)}"></td>
+      <td class="n"><input data-f="wd" type="number" step="0.5" min="0" max="50" value="${pctIn(m.withdraw_fee)}"></td>
+      <td class="n"><input data-f="rev" type="number" step="0.5" min="0" max="20" value="${pctIn(m.reversal_risk ?? 0)}"></td>
+      <td><input data-f="cb" type="checkbox" ${m.can_buy ? "checked" : ""} style="width:auto;min-height:auto" aria-label="Compro aqui"></td>
+      <td><input data-f="cs" type="checkbox" ${m.can_sell ? "checked" : ""} style="width:auto;min-height:auto" aria-label="Vendo aqui">${m.cash_out === false ? ` <small class="muted">só saldo</small>` : ""}</td>
+      <td><button type="button" class="btn" data-save>Salvar</button> <span class="muted" data-msg></span></td></tr>`).join("")}</tbody></table></div>
+    <p class="muted">Atrito na compra = câmbio, depósito ou intermediário. Taxa de saque = custo para tirar o dinheiro do site. Risco de reversão = chance de o vendedor desfazer a troca nos 7 dias (Trade Protection), cobrada no custo. Só mercados marcados em "Vendo aqui" viram destino de rota e de alerta. Ao salvar, a lista é recalculada na hora.</p>`;
+}
+$("arbCfgBtn").addEventListener("click", () => { if (requireLogin()) return; const c = $("arbCfg"); c.hidden = !c.hidden; $("arbCfgBtn").setAttribute("aria-expanded", String(!c.hidden)); if (!c.hidden) loadArbCfg(); });
+$("arbCfg").addEventListener("submit", async (e) => {
+  e.preventDefault(); const f = e.target, msg = f.querySelector("[data-msg]"); msg.textContent = "Salvando…";
+  const { error } = await sb.rpc("update_arb_settings", { p_min_margin: (+f.min.value || 0) / 100, p_buy_margin: (+f.buy.value || 0) / 100, p_hold_risk: f.hold.checked, p_risk_k: +f.k.value || 0, p_min_confidence: +f.conf.value || 0, p_pin: $("cfgPin")?.value || null });
+  msg.textContent = error ? (error.code === "55P03" || /timeout/i.test(error.message) ? "Outra atualização em andamento — tente de novo em alguns segundos" : error.message) : "Salvo ✓"; msg.className = error ? "err" : "up"; if (!error) loadArb();
+});
+$("arbCfg").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-save]"); if (!b) return;
+  const tr = b.closest("tr"), v = (k) => (+tr.querySelector(`[data-f="${k}"]`).value || 0) / 100, msg = tr.querySelector("[data-msg]");
+  msg.textContent = "Salvando…";
+  const ck = (k) => tr.querySelector(`[data-f="${k}"]`).checked;
+  const { error } = await sb.rpc("update_market", { p_source: +tr.dataset.id, p_sell_fee: v("sell"), p_buy_friction: v("buy"), p_withdraw_fee: v("wd"), p_reversal: v("rev"), p_can_buy: ck("cb"), p_can_sell: ck("cs"), p_pin: $("cfgPin")?.value || null });
+  if (!error) SOURCES = null;
+  msg.textContent = error ? (error.code === "55P03" || /timeout/i.test(error.message) ? "Outra atualização em andamento — tente de novo em alguns segundos" : error.message) : "Salvo ✓"; msg.className = error ? "err" : "up"; if (!error) loadArb();
+});
+
+// ------------------------------------------------ Simulator: best basket for a given budget
+async function loadSim() { if (!$("simOut").innerHTML) $("simForm").requestSubmit(); }
+$("simForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, cap = Math.max(0, +f.cap.value || 0), perItem = cap * Math.min(1, Math.max(0.01, (+f.per.value || 20) / 100)), minConf = +f.conf.value || 0;
+  const verdicts = f.eval.checked ? ["comprar", "avaliar"] : ["comprar"];
+  $("simOut").innerHTML = `<div class="card empty">Calculando…</div>`;
+  const { data, error } = await sb.from("opportunities").select("*").in("verdict", verdicts).gte("confidence", minConf).neq("sell_source", 3)
+    .gt("net_profit", 0).order("score", { ascending: false, nullsFirst: false }).limit(1000);
+  if (error) { $("simOut").innerHTML = `<div class="card empty err">${esc(error.message)}</div>`; return; }
+  const seen = new Set(), pick = []; let left = cap;
+  for (const o of data ?? []) {
+    if (seen.has(o.item_id) || o.buy_cost <= 0) continue;
+    // never buy more than ~25% of a week's sales: the rest would not sell in time
+    const maxQty = Math.max(1, Math.floor((o.sold_per_day ?? 0) * 7 * 0.25));
+    const q = Math.min(Math.floor(Math.min(perItem, left) / o.buy_cost), maxQty);
+    if (q < 1) continue;
+    seen.add(o.item_id); pick.push({ ...o, q }); left -= q * o.buy_cost;
+    if (left < 5) break;
+  }
+  const inv = pick.reduce((t, o) => t + o.q * o.buy_cost, 0), prof = pick.reduce((t, o) => t + o.q * o.net_profit, 0);
+  const worst = pick.reduce((t, o) => t + o.q * (o.net_profit - (o.hold_risk ?? 0)), 0);
+  const avgConf = pick.length ? Math.round(pick.reduce((t, o) => t + o.confidence * o.q * o.buy_cost, 0) / inv) : 0;
+  $("simOut").innerHTML = pick.length ? `<div class="kpis" style="padding:0 0 12px">
+      <div class="kpi"><b>${brl(inv)}</b><small>Investido (sobra ${brl(left)})</small></div>
+      <div class="kpi"><b class="up">${brl(prof)}</b><small>Lucro esperado (${pct(prof / inv)})</small></div>
+      <div class="kpi"><b class="${cls(worst)}">${brl(worst)}</b><small>Cenário ruim (preço cai 1 desvio na trava)</small></div>
+      <div class="kpi"><b>${avgConf}</b><small>Confiança média</small></div>
+      <div class="kpi"><b>8–12 dias</b><small>Dinheiro de volta (trava 7d + venda)</small></div></div>
+    <div class="card"><div class="scroll"><table class="sortable"><thead><tr><th>Skin</th><th>Rota</th><th class="n">Qtd</th><th class="n">Custo un.</th><th class="n">Total</th><th class="n">Lucro un.</th><th class="n">Lucro total</th><th class="n">Confiança</th></tr></thead><tbody>
+    ${pick.map((o) => `<tr>${nameCell(o.market_hash_name)}<td><span class="mk">${esc(o.buy_market)}</span> → <span class="mk">${esc(o.sell_market)}</span></td><td class="n">${o.q}</td><td class="n">${brl(o.buy_cost)}</td><td class="n">${brl(o.q * o.buy_cost)}</td><td class="n up">${brl(o.net_profit)}</td><td class="n up">${brl(o.q * o.net_profit)}</td><td class="n">${o.confidence}</td></tr>`).join("")}
+    </tbody></table></div></div><p class="muted">Um item por rota (a de maior pontuação), no máximo ${pct(perItem / Math.max(cap, 1)).replace("+", "")} do capital por item e até 25% das vendas semanais dele. Steam fica de fora porque o dinheiro não sai de lá.</p>`
+    : `<div class="card empty">Nenhuma combinação cabe nesse capital com esses filtros. Tente baixar a confiança mínima ou incluir "avaliar".</div>`;
+});
+
+// ------------------------------------------------ Trade journal
+async function loadTrades() {
+  if (!getOwner()) return needLogin("tradesBox");
+  const [{ data, error }, src] = await Promise.all([sb.from("v_trades").select("*").eq("owner", getOwner()).order("bought_at", { ascending: false }).limit(500), getSources()]);
+  if (error) { $("tradesBox").innerHTML = `<p class="err">${esc(error.message)}</p>`; return; }
+  const open = data.filter((t) => t.sell_price == null), done = data.filter((t) => t.sell_price != null);
+  const realized = done.reduce((s, t) => s + (t.realized_profit ?? 0), 0), predicted = done.reduce((s, t) => s + (t.predicted_profit ?? 0) * t.qty, 0);
+  const sellOpts = (sel) => src.filter((s) => s.can_sell).map((s) => `<option value="${s.id}" ${s.id === sel ? "selected" : ""}>${esc(s.label ?? s.name)}</option>`).join("");
+  const d = (x) => x ? new Date(x).toLocaleDateString("pt-BR") : "—";
+  $("tradesBox").innerHTML = `<div class="kpis" style="padding:0 0 12px">
+      <div class="kpi"><b>${open.length}</b><small>Em aberto · ${brl(open.reduce((s, t) => s + t.buy_price * t.qty, 0))}</small></div>
+      <div class="kpi"><b class="${cls(realized)}">${brl(realized)}</b><small>Lucro realizado (${done.length} vendas)</small></div>
+      <div class="kpi"><b>${predicted ? pct(realized / predicted - 1) : "—"}</b><small>Realizado vs previsto</small></div></div>
+    <div class="card"><div class="scroll"><table class="sortable"><thead><tr><th>Skin</th><th>Compra</th><th class="n">Pago</th><th>Venda</th><th class="n">Lucro previsto</th><th class="n">Lucro real</th><th class="nosort"></th></tr></thead><tbody>
+    ${data.length ? data.map((t) => `<tr data-id="${t.id}">${nameCell(t.market_hash_name)}
+      <td><span class="mk">${esc(t.buy_market ?? "—")}</span>${t.auto ? ` <span class="tag t-estavel" title="Criada sozinha pelo inventário">auto</span>` : ""}${t.sell_price == null ? lockTag(t.tradable_after) : ""}<br><small class="muted">${d(t.bought_at)}${t.note ? " · " + esc(t.note) : ""}</small></td>
+      <td class="n">${t.needs_review ? `<form class="inline" data-fix="${t.id}"><input name="buy" type="number" step="0.01" min="0" value="${t.buy_price}" style="width:96px" aria-label="Preço pago">${t.sell_price != null ? `<input name="sell" type="number" step="0.01" min="0" value="${t.sell_price}" style="width:96px" aria-label="Preço de venda">` : ""}<button class="btn" title="Confirmar valores">OK</button></form>` : brl(t.buy_price)}${t.qty > 1 ? ` ×${t.qty}` : ""}</td>
+      <td>${t.sell_price != null ? `<span class="mk">${esc(t.sell_market ?? "—")}</span> ${brl(t.sell_price)}<br><small class="muted">${d(t.sold_at)}</small>`
+        : `<form class="inline" data-sell="${t.id}"><select name="src" aria-label="Vendi em">${sellOpts(t.sell_source)}</select><input name="price" type="number" step="0.01" placeholder="Vendi por R$" required style="width:130px"><button class="btn">Vendi</button></form>`}</td>
+      <td class="n">${t.predicted_profit == null ? "—" : brl(t.predicted_profit * t.qty)}</td>
+      <td class="n ${cls(t.realized_profit)}">${t.realized_profit == null ? "—" : brl(t.realized_profit)}</td>
+      <td><button class="btn" data-deltrade="${t.id}">Remover</button></td></tr>`).join("")
+      : `<tr><td colspan="7" class="empty">Nenhuma operação. Use "Comprei" na Arbitragem ou "Registrar compra" na janela de uma skin.</td></tr>`}
+    </tbody></table></div></div><p class="muted">Compras e vendas são detectadas sozinhas pelo inventário Steam (a cada 30 min). Se a skin bate com uma rota, a operação já vem com a rota e o lucro previsto; se você marcou "Comprei", ela é ligada ao item que chegou. Valores estimados aparecem em campo editável: confira e clique OK. O lucro real desconta as taxas configuradas em ⚙.</p>`;
+}
+$("tradesBox").addEventListener("submit", async (e) => {
+  e.preventDefault(); const f = e.target;
+  if (f.dataset.fix) {
+    const upd = { buy_price: +f.buy.value || 0, needs_review: false };
+    if (f.sell) upd.sell_price = +f.sell.value || 0;
+    const { error } = await sb.from("trades").update(upd).eq("id", f.dataset.fix).eq("owner", getOwner());
+    if (error) f.insertAdjacentHTML("beforeend", `<span class="err">${esc(error.message)}</span>`); else loadTrades();
+    return;
+  }
+  if (!f.dataset.sell) return;
+  const { error } = await sb.from("trades").update({ sell_source: +f.src.value, sell_price: +f.price.value, sold_at: new Date().toISOString() }).eq("id", f.dataset.sell).eq("owner", getOwner());
+  if (error) f.insertAdjacentHTML("beforeend", `<span class="err">${esc(error.message)}</span>`); else loadTrades();
+});
+$("tradesBox").addEventListener("click", async (e) => {
+  const id = e.target.dataset.deltrade; if (!id) return;
+  await sb.from("trades").delete().eq("id", id).eq("owner", getOwner()); loadTrades();
+});
+
+// ------------------------------------------------ Steam history: cheap / expensive vs the last 12 months
+let histMode = "cheap";
+async function loadHist() {
+  document.querySelectorAll("#histFilter button[data-m]").forEach((b) => b.classList.toggle("pri", b.dataset.m === histMode));
+  sb.rpc("steam_history_status").then(({ data }) => {
+    if (data) $("histStatus").textContent = `Histórico Steam carregado: ${num(data.done)} de ${num(data.total)} itens${data.done < data.total ? " (carga em andamento)" : ""}.`;
+  });
+  const minVol = +$("histVol").value, cat = $("histCat").value;
+  let req = sb.from("v_history_signals").select("*").gte("avgvol30", minVol);
+  if (cat) req = req.eq("category", cat);
+  req = histMode === "cheap" ? req.order("vs_1y", { ascending: true }) : histMode === "exp" ? req.order("vs_1y", { ascending: false }) : req.order("vs_ath", { ascending: true });
+  const { data, error } = await req.limit(200);
+  clearSort($("histRows"));
+  HIST = data ?? [];
+  const bar = (p) => p == null ? "—" : `<span class="rangebar" title="posição na faixa de 1 ano"><i style="left:${Math.max(0, Math.min(100, p * 100)).toFixed(0)}%"></i></span>`;
+  $("histRows").innerHTML = error ? `<tr><td colspan="11" class="empty err">${esc(error.message)}</td></tr>`
+    : HIST.length ? HIST.map((h, i) => `<tr data-h="${i}">${nameCell(h.market_hash_name)}
+      <td class="n">${brl(h.steam_now)}</td><td class="n">${brl(h.y1_median)}</td>
+      <td class="n ${cls(h.vs_1y)}">${pct(h.vs_1y)}</td>
+      <td data-v="${h.pos_1y ?? ""}">${bar(h.pos_1y)}<br><small class="muted">${brl(h.y1_low)} – ${brl(h.y1_high)}</small></td>
+      <td class="n">${brl(h.ath)}<br><small class="muted">${h.ath_date ? new Date(h.ath_date + "T12:00").toLocaleDateString("pt-BR", { month: "short", year: "numeric" }) : ""}</small></td>
+      <td class="n ${cls(h.vs_ath)}">${pct(h.vs_ath)}</td>
+      <td class="n ${cls(h.chg_30)}">${pct(h.chg_30)}</td><td class="n ${cls(h.chg_90)}">${pct(h.chg_90)}</td>
+      <td class="n">${String(h.avgvol30 ?? "—").replace(".", ",")}</td>
+      <td class="n">${brl(h.skinport_price)}</td></tr>`).join("")
+    : `<tr><td colspan="11" class="empty">Sem itens com esses filtros ainda. A carga do histórico Steam vai preenchendo esta lista.</td></tr>`;
+}
+let HIST = [];
+$("histFilter").addEventListener("click", (e) => { const b = e.target.closest("button[data-m]"); if (!b) return; histMode = b.dataset.m; loadHist(); });
+$("histVol").addEventListener("change", loadHist); $("histCat").addEventListener("change", loadHist);
+$("histRows").addEventListener("click", (e) => {
+  const tr = e.target.closest("tr[data-h]"); if (!tr) return;
+  const h = HIST[+tr.dataset.h];
+  openSkin({ group_key: h.group_key, market_hash_name: h.market_hash_name, rep_item_id: h.item_id, rep_name: h.market_hash_name });
+});
+
+// Steam history panel inside the skin window
+async function drawSteamHistory(v) {
+  const id = v.item_id;
+  const { data: h } = await sb.from("steam_history").select("*").eq("item_id", id).maybeSingle();
+  if (dlg.sel?.item_id !== id) return;
+  if (!h || h.status !== "ok") { $("dHist").innerHTML = `<p class="muted">Histórico Steam deste item ainda não carregado.</p>`; return; }
+  const d = (s) => s ? new Date(s + "T12:00").toLocaleDateString("pt-BR") : "";
+  $("dHist").innerHTML = `<h3 class="h3" style="margin-top:14px">Histórico Steam (preços da Steam, com a taxa dela)</h3>
+    <div class="facts">${[["Agora (7d)", brl(h.d7_median)], ["Média 30d", brl(h.d30_median)], ["Média 90d", brl(h.d90_median)], ["Média 1 ano", brl(h.y1_median)],
+      ["Mín. 1 ano", brl(h.y1_low)], ["Máx. 1 ano", brl(h.y1_high)], ["Recorde", `${brl(h.ath)}<small class="muted"> ${d(h.ath_date)}</small>`],
+      ["Mínima histórica", `${brl(h.atl)}<small class="muted"> ${d(h.atl_date)}</small>`], ["Vendas/dia (30d)", String(h.avgvol30 ?? "—").replace(".", ",")]]
+      .map(([l, x]) => `<div><small class="muted">${l}</small><b>${x}</b></div>`).join("")}</div><div id="dHistChart" class="fig"></div>`;
+  if (!h.weekly_start && !h.daily_start) return;
+  const day = 864e5, t0w = h.weekly_start ? new Date(h.weekly_start + "T00:00Z").getTime() : 0, t0d = h.daily_start ? new Date(h.daily_start + "T00:00Z").getTime() : null;
+  const wk = { x: (h.weekly_off ?? []).map((o) => new Date(t0w + o * 7 * day).toISOString().slice(0, 10)), y: h.weekly_price ?? [], name: "Semanal (12 meses)", mode: "lines", line: { color: "#8b95a5" } };
+  const dy = t0d ? { x: (h.daily_off ?? []).map((o) => new Date(t0d + o * day).toISOString().slice(0, 10)), y: h.daily_price ?? [], name: "Diário (90 dias)", mode: "lines", line: { color: "#e8912d" } } : null;
+  const ref = (y, name, color) => ({ type: "line", xref: "paper", x0: 0, x1: 1, y0: y, y1: y, line: { color, dash: "dot", width: 1 }, name });
+  Plotly.newPlot("dHistChart", [wk, dy].filter(Boolean), plotLayout({
+    shapes: [h.y1_low && ref(h.y1_low, "mín", "#1f9d55"), h.y1_median && ref(h.y1_median, "média", "#8b95a5"), h.y1_high && ref(h.y1_high, "máx", "#d64545")].filter(Boolean),
+    yaxis: { tickprefix: "R$ ", gridcolor: dark() ? "#262c36" : "#e3e6ea" },
+  }), { displayModeBar: false, responsive: true });
+}
+
+// ------------------------------------------------ Indices
+const CAT_PT = { weapon: "Armas", knife: "Facas", gloves: "Luvas", case: "Caixas", sticker: "Adesivos", agent: "Agentes", other: "Outros" };
+async function loadIndex() {
+  const kind = $("idxKind").value;
+  const { data } = await sb.from("steam_index").select("key,week,value,n").eq("kind", kind).order("week").limit(5000);
+  if (!data?.length) { $("idxChart").innerHTML = `<div class="empty">O índice aparece conforme o histórico Steam é carregado (recalculado toda madrugada).</div>`; return; }
+  const byKey = {};
+  for (const r of data) { const k = kind === "category" ? (CAT_PT[r.key] ?? r.key) : r.key; (byKey[k] ??= { x: [], y: [], n: 0 }), byKey[k].x.push(r.week), byKey[k].y.push(r.value), byKey[k].n = Math.max(byKey[k].n, r.n); }
+  const keys = Object.keys(byKey).sort((a, b) => byKey[b].n - byKey[a].n).slice(0, 10);
+  $("idxChart").innerHTML = "";
+  Plotly.newPlot("idxChart", keys.map((k) => ({ x: byKey[k].x, y: byKey[k].y, name: k, mode: "lines" })), plotLayout(), { displayModeBar: false, responsive: true });
+}
+
+
+const unlockIn = (iso) => { if (!iso) return ""; const h = (new Date(iso) - Date.now()) / 36e5; return h <= 0 ? "liberado" : h < 24 ? `libera em ${Math.ceil(h)} h` : `libera em ${Math.ceil(h / 24)} d`; };
+const lockTag = (iso, qty) => iso && new Date(iso) > Date.now() ? ` <span class="tag t-baixa_liquidez" title="Trava de troca até ${new Date(iso).toLocaleString("pt-BR")}">🔒 ${qty ? qty + " · " : ""}${unlockIn(iso)}</span>` : "";
+const needLogin = (box) => { $(box).innerHTML = `<div class="card empty">Nenhum item.</div>`; };
+
+async function loadWatch() {
+  if (!getOwner()) return needLogin("watchBox");
+  const { data, error } = await sb.from("watchlist").select("item_id,target_above,target_below,items(market_hash_name),created_at").eq("owner", getOwner());
+  const ids = (data ?? []).map((w) => w.item_id);
+  const { data: tr } = ids.length ? await sb.from("v_market").select("item_id,skinport_price,chg_7d,status").in("item_id", ids) : { data: [] };
+  const m = Object.fromEntries((tr ?? []).map((t) => [t.item_id, t]));
+  const { data: alerts } = await sb.from("alert_log").select("kind,payload,created_at").or(`owner.eq.${JSON.stringify(getOwner())},owner.is.null`).order("created_at", { ascending: false }).limit(20);
+  $("watchBox").innerHTML = error ? `<p class="err">${esc(error.message)}</p>` : `<div class="grid2">
+    <div class="card"><div class="scroll"><table class="sortable"><thead><tr><th>Skin</th><th class="n">Preço</th><th class="n">7d</th><th>Status</th><th class="n">Alvo ↑</th><th class="n">Alvo ↓</th><th class="nosort"></th></tr></thead><tbody>
+    ${data.length ? data.map((w) => { const t = m[w.item_id] ?? {}; return `<tr>${nameCell(w.items?.market_hash_name ?? "")}<td class="n">${brl(t.skinport_price)}</td><td class="n ${cls(t.chg_7d)}">${pct(t.chg_7d)}</td><td>${tag(t.status)}</td><td class="n">${brl(w.target_above)}</td><td class="n">${brl(w.target_below)}</td><td><button class="btn" data-unwatch="${w.item_id}">Remover</button></td></tr>`; }).join("") : `<tr><td colspan="7" class="empty">Abra uma skin na aba Mercado e adicione à watchlist.</td></tr>`}
+    </tbody></table></div></div>
+    <div class="card"><div class="dlg-h"><h2 style="margin:0;font-size:20px">Alertas recentes</h2></div><div class="dlg-b">${(alerts ?? []).length ? alerts.map((a) => `<p><b>${esc(a.payload?.name)}</b> — ${esc(a.kind)} <span class="muted">${new Date(a.created_at).toLocaleString("pt-BR")}</span></p>`).join("") : `<p class="muted">Nenhum alerta ainda. Alertas vêm das skins na watchlist.</p>`}</div></div></div>`;
+}
+$("watchBox").addEventListener("click", async (e) => {
+  const id = e.target.dataset.unwatch; if (!id) return;
+  await sb.from("watchlist").delete().eq("owner", getOwner()).eq("item_id", id); loadWatch();
+});
+
+async function loadPort() {
+  if (!getOwner()) {
+    $("portBox").innerHTML = `<form class="bar" id="invForm"><input id="steamid" placeholder="Link do perfil Steam" autocomplete="off" style="flex:1 1 280px" value="${esc(PROFILE)}"><button class="btn pri">Importar inventário Steam</button><span id="invMsg" class="muted"></span></form>
+      <div class="card empty">Carteira vazia.</div>`;
+    return;
+  }
+  const [{ data, error }, { data: syn }] = await Promise.all([
+    sb.from("v_portfolio").select("*").eq("owner", getOwner()).order("value_now", { ascending: false, nullsFirst: false }),
+    sb.from("inventory_sync").select("last_ok,last_try,last_error,items").eq("owner", getOwner()).maybeSingle()]);
+  const ago = (t) => { if (!t) return "nunca"; const m = Math.round((Date.now() - new Date(t)) / 6e4); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : new Date(t).toLocaleString("pt-BR"); };
+  const syncLine = `<div class="bar"><span class="muted">Inventário Steam sincroniza sozinho a cada 30 min · última: ${ago(syn?.last_ok)}${syn?.last_error ? ` · <span class="err">${esc(syn.last_error)}</span>` : ""}</span><button type="button" class="btn" id="syncNow">Atualizar agora</button></div>`;
+  const tot = (data ?? []).reduce((a, h) => ({ v: a.v + (h.value_now ?? 0), c: a.c + h.buy_price_brl * h.qty }), { v: 0, c: 0 });
+  $("portBox").innerHTML = error ? `<p class="err">${esc(error.message)}</p>` : `
+    <div class="kpis" style="padding:0 0 12px"><div class="kpi"><b>${brl(tot.v)}</b><small>Valor atual</small></div><div class="kpi"><b>${brl(tot.c)}</b><small>Custo</small></div><div class="kpi"><b class="${cls(tot.v - tot.c)}">${brl(tot.v - tot.c)}</b><small>Lucro / prejuízo</small></div></div>
+    ${syncLine}
+    <div class="card"><div class="scroll"><table class="sortable"><thead><tr><th>Skin</th><th class="n">Qtd</th><th class="n">Pago</th><th class="n">Atual</th><th class="n">Valor</th><th class="n">P/L</th><th class="n">P/L %</th><th>Status</th><th class="nosort"></th></tr></thead><tbody>
+    ${data.length ? data.map((h) => `<tr>${nameCell(h.market_hash_name)}<td class="n">${num(h.qty)}${lockTag(h.locked_until, h.locked_qty && h.locked_qty < h.qty ? h.locked_qty : 0)}</td><td class="n"><form class="inline" data-paid="${h.id}"><input name="p" type="number" step="0.01" min="0" value="${h.buy_price_brl}" style="width:96px" aria-label="Preço pago"></form></td><td class="n">${brl(h.price_now)}</td><td class="n">${brl(h.value_now)}</td><td class="n ${cls(h.pnl)}">${brl(h.pnl)}</td><td class="n ${cls(h.pnl_pct)}">${pct(h.pnl_pct)}</td><td>${tag(h.status)}</td><td><button class="btn" data-del="${h.id}">Remover</button></td></tr>`).join("") : `<tr><td colspan="9" class="empty">Carteira vazia. Importe o inventário ou adicione pela aba Mercado.</td></tr>`}
+    </tbody></table></div></div><p class="muted">Itens do inventário entram com o preço da operação ligada a eles ou, sem operação, com o preço atual. Corrija o "Pago" direto na tabela (Enter salva). 🔒 = em trava de troca; você pode usar no jogo, mas ainda não negociar.</p>`;
+}
+$("portBox").addEventListener("click", async (e) => {
+  if (e.target.id === "syncNow") {
+    e.target.disabled = true; e.target.textContent = "Atualizando…";
+    const { data, error } = await sb.functions.invoke("sync-inventories", { body: {}, headers: { "x-session": SESSION?.token ?? "" } });
+    if (error || !data?.ok) { e.target.disabled = false; e.target.textContent = `Erro: ${esc(error?.message ?? data?.error ?? "")}`; return; }
+    loadPort(); return;
+  }
+  const id = e.target.dataset.del; if (!id) return; await sb.from("holdings").delete().eq("owner", getOwner()).eq("id", id); loadPort(); });
+$("portBox").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (e.target.dataset.paid) {
+    const { error } = await sb.from("holdings").update({ buy_price_brl: +e.target.p.value || 0 }).eq("owner", getOwner()).eq("id", e.target.dataset.paid);
+    if (error) e.target.insertAdjacentHTML("beforeend", `<span class="err">${esc(error.message)}</span>`); else loadPort();
+    return;
+  }
+  if (!getOwner()) {   // the profile link typed here (+ the name in the header) is the unlock
+    PROFILE = $("steamid").value.trim();
+    $("invMsg").textContent = "Importando…";
+    if (!(await tryLogin())) { $("invMsg").textContent = ""; return; }
+  }
+  $("invMsg").textContent = "Importando…";
+  const { data, error } = await sb.functions.invoke("sync-inventories", { body: {}, headers: { "x-session": SESSION?.token ?? "" } });
+  $("invMsg").textContent = error ? `Erro: ${error.message}` : data?.ok ? `${data.assets} itens no inventário` : `Erro: ${data?.error}`;
+  loadPort();
+});
+
+async function loadWeekly() {
+    const [{ data: drafts }, { data: live, error }] = await Promise.all([
+    sb.from("content_drafts").select("week_start,script_md").order("week_start", { ascending: false }).limit(4),
+    sb.rpc("weekly_movers", { p_limit: 5 }),
+  ]);
+  const md = (drafts?.[0]?.script_md) ?? null;
+  $("weeklyBox").innerHTML = `<div class="grid2"><div class="card"><div class="dlg-h"><h2 style="margin:0;font-size:20px">Ranking da semana (ao vivo)</h2></div><div class="scroll"><table class="sortable"><thead><tr><th class="nosort"></th><th>Skin</th><th class="n">Preço</th><th class="n">7d</th><th class="n">Vendas</th></tr></thead><tbody>
+    ${error ? `<tr><td colspan="5" class="err">${esc(error.message)}</td></tr>` : (live ?? []).map((m) => `<tr><td>${m.direction === "up" ? "▲" : "▼"}</td>${nameCell(m.market_hash_name)}<td class="n">${brl(m.price_now)}</td><td class="n ${cls(m.chg_7d)}">${pct(m.chg_7d)}</td><td class="n">${num(m.sold_7d)}</td></tr>`).join("")}
+    </tbody></table></div></div>
+    <div class="card"><div class="dlg-h"><h2 style="margin:0;font-size:20px">Roteiro gerado</h2><button class="btn" id="copyMd" ${md ? "" : "disabled"}>Copiar</button></div><div class="dlg-b">${md ? `<pre>${esc(md)}</pre>` : `<p class="muted">O primeiro roteiro é gerado no domingo às 10h.</p>`}</div></div></div>`;
+  $("copyMd")?.addEventListener("click", async (e) => { try { await navigator.clipboard.writeText(md); e.target.textContent = "Copiado ✓"; } catch { e.target.textContent = "Copie manualmente"; } });
+}
+
+// ------------------------------------------------ Wiring
+const loaders = { market: loadMarket, hist: () => { loadIndex(); return loadHist(); }, routes: loadRoutesPage, arb: loadArb, sim: loadSim, trades: loadTrades, watch: loadWatch, port: loadPort, weekly: loadWeekly };
+let tab = "market";
+function go(t) {
+  tab = t;
+  document.querySelectorAll("#tabs button[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  document.querySelectorAll("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== t));
+  $("secTitle").textContent = document.querySelector(`#tabs button[data-tab="${t}"]`).lastChild.textContent.trim();
+  markKpi(); setNav(false); loaders[t]();
+  if (!NAV.popping) pushNav();
+}
+// ---- Browser/mouse "back": every section, route filter and open skin is a history entry.
+const NAV = { popping: false };
+const navState = () => ({ tab, r: arbRoute, v: arbVerdict });
+const navUrl = (st) => { const p = new URLSearchParams(); if (st.tab === "arb") { if (st.r) p.set("rota", st.r); p.set("v", st.v || "todas"); } return `#${st.tab}${p.size ? "?" + p : ""}`; };
+function pushNav(replace = false) {
+  const st = navState(), url = navUrl(st);
+  if (!replace && history.state && !history.state.dlg && navUrl(history.state) === url) return;
+  history[replace ? "replaceState" : "pushState"](st, "", url);
+}
+function parseHash() {
+  let [t, q] = location.hash.slice(1).split("?"); const p = new URLSearchParams(q || "");
+  if (t === "index") t = "hist";   // old links
+  return { tab: loaders[t] ? t : "market", r: p.get("rota"), v: p.get("v") === "todas" ? "" : (p.get("v") ?? "comprar") };
+}
+addEventListener("popstate", (e) => {
+  if ($("dlg").open) { $("dlg").close(); if (e.state?.tab === tab) return; }   // back closes the skin window first
+  const st = e.state ?? parseHash();
+  arbRoute = st.r ?? null; arbVerdict = st.v ?? "comprar";
+  NAV.popping = true; try { go(st.tab); } finally { NAV.popping = false; }
+});
+function setNav(open) {
+  $("tabs").classList.toggle("open", open); $("scrim").hidden = !open; $("burger").setAttribute("aria-expanded", String(open));
+  if (open) $("tabs").querySelector("button.on")?.focus();
+}
+$("burger").addEventListener("click", () => setNav(!$("tabs").classList.contains("open")));
+$("navClose").addEventListener("click", () => { setNav(false); $("burger").focus(); });
+$("scrim").addEventListener("click", () => setNav(false));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("tabs").classList.contains("open")) { setNav(false); $("burger").focus(); } });
+$("tabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-tab]"); if (b) go(b.dataset.tab); });
+
+// Generic click-to-sort for client-rendered tables (table.sortable): ↕ → ▼ → ▲.
+const sortVal = (td) => {
+  const t = (td?.dataset.v ?? td?.innerText ?? "").trim().split("\n")[0].trim();
+  if (!t || t === "—") return null;
+  if (/^[−+-]?(R\$\s?)?\d/.test(t) || /^[−-]R\$/.test(t)) {
+    const neg = /^[−-]/.test(t);
+    const m = t.replace(/^[−+-]/, "").replace(/^R\$\s?/, "").match(/^\d[\d.]*(,\d+)?/);
+    if (m) return (neg ? -1 : 1) * parseFloat(m[0].replace(/\./g, "").replace(",", "."));
+  }
+  return t.toLocaleLowerCase("pt-BR");
+};
+function clearSort(tbody) { tbody.closest("table")?.querySelectorAll("th").forEach((th) => th.classList.remove("asc", "desc")); }
+document.addEventListener("click", (e) => {
+  const th = e.target.closest("table.sortable thead th"); if (!th || th.classList.contains("nosort")) return;
+  const table = th.closest("table"), tbody = table.tBodies[0], col = [...th.parentNode.children].indexOf(th);
+  const dir = th.classList.contains("desc") ? "asc" : "desc";
+  table.querySelectorAll("th").forEach((x) => x.classList.remove("asc", "desc")); th.classList.add(dir);
+  const rows = [...tbody.rows].filter((r) => r.cells.length > 1);
+  rows.sort((a, b) => {
+    const x = sortVal(a.cells[col]), y = sortVal(b.cells[col]);
+    if (x == null) return y == null ? 0 : 1; if (y == null) return -1;
+    const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "pt-BR", { numeric: true });
+    return dir === "asc" ? c : -c;
+  });
+  rows.forEach((r) => tbody.appendChild(r));
+});
+
+let deb;
+$("filters").addEventListener("input", () => { clearTimeout(deb); deb = setTimeout(() => { page = 0; loadMarket(); }, 300); });
+$("filters").addEventListener("submit", (e) => e.preventDefault());
+$("prev").addEventListener("click", () => { page = Math.max(0, page - 1); loadMarket(); });
+$("next").addEventListener("click", () => { page++; loadMarket(); });
+$("rows").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-i]"); if (tr) openSkin(current[+tr.dataset.i]); });
+const closeDlg = () => { if (history.state?.dlg) history.back(); else $("dlg").close(); };
+$("dClose").addEventListener("click", closeDlg);
+$("dlg").addEventListener("cancel", (e) => { e.preventDefault(); closeDlg(); });
+$("idxKind").addEventListener("change", loadIndex);
+renderHead(); loadKpis();
+{ const st = parseHash(); arbRoute = st.r; arbVerdict = st.v; history.replaceState(st, "", navUrl(st)); NAV.popping = true; try { go(st.tab); } finally { NAV.popping = false; } }
+fetch("images.json").then((r) => r.ok ? r.json() : null).then((j) => { if (j) { IMAGES = j; loaders[tab](); } }).catch(() => {});
+}
+</script>
+</body>
+</html>
