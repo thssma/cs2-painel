@@ -61,7 +61,7 @@ table.sortable th.asc::after{content:" ▲";color:var(--acc)}table.sortable th.d
 .s-go:focus-visible,.s-go2:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .s-sem{align-self:flex-start;display:inline-flex;gap:6px;align-items:center;border-radius:99px;padding:3px 10px;font-size:13px;font-weight:700}
 .s-sem.ok{background:color-mix(in srgb,var(--up) 18%,transparent);color:var(--up)}.s-sem.at{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
-.s-ln{display:flex;justify-content:space-between;gap:10px;padding:4px 0}.s-up{color:var(--up);font-weight:700}
+.s-ln{display:flex;justify-content:space-between;gap:10px;padding:4px 0}.s-ln>b,.s-ln>span:last-child{white-space:nowrap}.s-up{color:var(--up);font-weight:700}
 .s-step{display:flex;gap:10px;align-items:flex-start;line-height:1.45}.s-step b.n{width:26px;height:26px;border-radius:50%;background:var(--acc);color:#16100a;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px}
 .s-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.s-chips button{min-height:36px;border-radius:99px;padding:0 12px;border:1px solid var(--line);background:transparent;color:inherit;font-size:13px;cursor:pointer}.s-chips button.on{border-color:var(--acc);color:var(--acc);font-weight:700}
 body.simple #tabs button.adv,body.simple #tabs small.adv,body.simple #kpis{display:none}
@@ -1039,13 +1039,14 @@ async function loadBuy() {
     <div style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">${pic(o.market_hash_name, true)}<h2 class="s-h" style="font-size:30px">${esc(o.market_hash_name)}</h2><span class="s-sem ${sm.c}" style="align-self:center">● ${sm.t}: ${esc(sm.why)}</span></div>
     <div class="s-grid">
     <div class="s-card"><h3 class="s-h">Quanto você ganha</h3>
-      <div class="s-ln"><span>Você paga na ${esc(o.buy_market)}</span><b>${brl(o.buy_cost)}</b></div>
+      <div class="s-ln"><span>Preço anunciado na ${esc(o.buy_market)}</span><span>${brl(o.buy_price)}</span></div>
+      <div class="s-ln"><span>Você paga, com os custos de compra</span><b>${brl(o.buy_cost)}</b></div>
       <div class="s-ln"><span>Você recebe vendendo na ${esc(o.sell_market)}</span><b>${brl(o.received)}</b></div>
       ${o.hold_risk ? `<div class="s-ln"><span>Reserva caso o preço caia</span><b style="color:var(--warn)">− ${brl(o.hold_risk)}</b></div>` : ""}
       <div class="s-ln" style="border-top:1px solid var(--line);padding-top:10px"><b>Lucro esperado</b><span class="s-big" style="color:var(--up)">${brl(o.net_profit)}</span></div>
-      <small class="muted">Você lucra cerca de ${brl(o.net_profit)} a cada ${brl(o.buy_cost)} investidos. "Paga" já inclui os custos de compra e "recebe" já desconta as taxas do site.</small></div>
+      <small class="muted">Você lucra cerca de ${brl(o.net_profit)} a cada ${brl(o.buy_cost)} investidos. "Recebe" já desconta as taxas do site de venda.</small></div>
     <div class="s-card"><h3 class="s-h">Como fazer</h3>
-      <div class="s-step"><b class="n">1</b><span>Abra a ${esc(o.buy_market)} e procure a skin. <b>Se o preço passar de ${brl(limit)}, não compre</b>: a oportunidade mudou.</span></div>
+      <div class="s-step"><b class="n">1</b><span>Abra a ${esc(o.buy_market)} e procure a skin. Hoje ela está anunciada por <b>${brl(o.buy_price)}</b>. <b>Se estiver acima de ${brl(limit)}, não compre</b>: a oportunidade mudou.</span></div>
       <div class="s-step"><b class="n">2</b><span>Compre <b>no máximo ${maxQty(o)} ${maxQty(o) > 1 ? "unidades" : "unidade"}</b>. Mais do que isso pode demorar para vender.</span></div>
       <div class="s-step"><b class="n">3</b><span>Aceite a troca na Steam. A skin fica <b>travada por 7 dias</b>: dá para usar no jogo, mas só vende depois.</span></div>
       <div class="s-step"><b class="n">4</b><span>Toque em <b>Comprei</b>. O sistema acompanha pelo inventário e avisa no Telegram quando for hora de vender na ${esc(o.sell_market)}.</span></div></div>
