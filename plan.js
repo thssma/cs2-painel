@@ -3,7 +3,7 @@
 (function (g) {
   const cents = (v) => Math.round(v * 100) / 100;
   /**
-   * @param {Array<{buy_cost:number, net_profit:number, max_qty?:number}>} opps best first
+   * @param {Array<{buy_cost:number, net_profit:number, max_qty?:number, max_share?:number}>} opps best first
    * @param {number} available money free to invest (budget minus what is already in skins)
    * @param {{maxShare?:number}} opts maxShare = most of the budget in one skin (default 40%)
    */
@@ -16,7 +16,7 @@
       const unit = Number(o?.buy_cost), gain = Number(o?.net_profit);
       if (!(unit > 0) || !(gain > 0)) continue;
       // one unit is always allowed if it fits, even above the share cap (small budgets)
-      const byShare = Math.max(1, Math.floor((free * share + 1e-9) / unit));
+      const byShare = Math.max(1, Math.floor((free * (o.max_share ?? share) + 1e-9) / unit));
       const qty = Math.min(Math.max(1, Math.floor(o.max_qty ?? 1)), byShare, Math.floor((left + 1e-9) / unit));
       if (qty < 1) continue;
       lines.push({ o, qty, cost: cents(qty * unit), profit: cents(qty * gain) });
@@ -26,5 +26,16 @@
     const spent = cents(lines.reduce((t, l) => t + l.cost, 0));
     return { lines, spent, profit: cents(lines.reduce((t, l) => t + l.profit, 0)), left: cents(free - spent) };
   }
-  g.CS2Plan = { planBudget };
+  /**
+   * Steam price jump in the last week vs the 90-day median: a spike tends to come back down
+   * before the 7-day trade lock ends. ratio = d7 / d90.
+   * @returns {{ratio:number, kind:"up"|"down"|null}|null} null when there is not enough history
+   */
+  function spike(h, up = 1.5, down = 0.67) {
+    const d7 = Number(h?.d7_median), d90 = Number(h?.d90_median);
+    if (!(d7 > 0) || !(d90 > 0)) return null;
+    const ratio = d7 / d90;
+    return { ratio, kind: ratio >= up ? "up" : ratio <= down ? "down" : null };
+  }
+  g.CS2Plan = { planBudget, spike };
 })(globalThis);

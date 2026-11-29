@@ -60,7 +60,7 @@ table.sortable th.asc::after{content:" ▲";color:var(--acc)}table.sortable th.d
 .s-go2{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;border:1px solid var(--line);font-weight:600;text-align:center;padding:0 14px;text-decoration:none;color:inherit}
 .s-go:focus-visible,.s-go2:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .s-sem{align-self:flex-start;display:inline-flex;gap:6px;align-items:center;border-radius:99px;padding:3px 10px;font-size:13px;font-weight:700}
-.s-sem.ok{background:color-mix(in srgb,var(--up) 18%,transparent);color:var(--up)}.s-sem.at{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.s-sem.ok{background:color-mix(in srgb,var(--up) 18%,transparent);color:var(--up)}.s-sem.at{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}.s-sem.no{background:color-mix(in srgb,var(--down) 20%,transparent);color:var(--down)}
 .s-ln{display:flex;justify-content:space-between;gap:10px;padding:4px 0}.s-ln>b,.s-ln>span:last-child{white-space:nowrap}.s-up{color:var(--up);font-weight:700}
 .s-step{display:flex;gap:10px;align-items:flex-start;line-height:1.45}.s-step b.n{width:26px;height:26px;border-radius:50%;background:var(--acc);color:#16100a;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px}
 .s-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.s-chips button{min-height:36px;border-radius:99px;padding:0 12px;border:1px solid var(--line);background:transparent;color:inherit;font-size:13px;cursor:pointer}.s-chips button.on{border-color:var(--acc);color:var(--acc);font-weight:700}
@@ -991,8 +991,20 @@ function marketUrl(market, name) {
     "cs.trade": "https://cs.trade/#trader", steam: `https://steamcommunity.com/market/listings/730/${q}` })[String(market).toLowerCase()] ?? null;
 }
 // traffic light from the numbers the arbitrage already computes
+// Steam history (d7/d90 medians) per item, to catch price spikes the 7-day trend misses
+const STEAM7 = new Map();
+async function loadHist7(ids) {
+  const miss = [...new Set(ids)].filter((id) => !STEAM7.has(id));
+  if (!miss.length) return;
+  const { data } = await sb.from("steam_history").select("item_id,d7_median,d90_median").in("item_id", miss.slice(0, 150));
+  for (const id of miss) STEAM7.set(id, null);
+  for (const h of data ?? []) STEAM7.set(h.item_id, h);
+}
 function semaforo(o) {
+  const sp = CS2Plan.spike(STEAM7.get(o.item_id));
+  if (sp?.kind === "up") return { c: "no", t: "Evite", why: `o preço na Steam subiu ${sp.ratio.toFixed(1).replace(".", ",")}× na última semana e costuma voltar antes da trava de 7 dias acabar` };
   const why = [];
+  if (sp?.kind === "down") why.push("o preço na Steam caiu forte na última semana");
   if ((o.trend_7_30 ?? 0) < -0.03) why.push("o preço vem caindo");
   if ((o.sold_per_day ?? 0) < 3) why.push("vende devagar");
   if ((o.confidence ?? 0) < 65) why.push("os dados ainda são poucos");
@@ -1012,6 +1024,9 @@ async function loadHoje() {
   if (error) { box.innerHTML = `<div class="card empty err">${esc(error.message)}</div>`; return; }
   const seen = new Set(), best = [];
   for (const o of opps ?? []) if (!seen.has(o.item_id)) { seen.add(o.item_id); best.push(o); }
+  await loadHist7(best.map((o) => o.item_id));
+  const rank = { ok: 0, at: 1, no: 2 };
+  best.sort((a, b) => rank[semaforo(a).c] - rank[semaforo(b).c]);   // stable: keeps score order inside each group
   const list = best.slice(0, HOJE_ALL ? 12 : 3);
   const ev = (acc ?? []).reduce((t, a) => ({ e: t.e + a.evaluated, h: t.h + a.hits }), { e: 0, h: 0 });
   const now = Date.now(), open = mine.data ?? [];
@@ -1021,7 +1036,8 @@ async function loadHoje() {
   const fees = await getFees();
   const inSkins = open.reduce((t, x) => t + x.buy_price * (1 + (fees[x.buy_source]?.buy_friction ?? 0)), 0);
   const free = Math.max(0, BUDGET - inSkins);
-  const cand = [...best].sort((a, b) => (semaforo(a).c === "ok" ? 0 : 1) - (semaforo(b).c === "ok" ? 0 : 1)).map((o) => ({ ...o, max_qty: maxQty(o) }));
+  // plan: never the "Evite" ones; "Atenção" ones get at most 20% of the money
+  const cand = best.filter((o) => semaforo(o).c !== "no").map((o) => ({ ...o, max_qty: maxQty(o), max_share: semaforo(o).c === "at" ? 0.2 : undefined }));
   const plan = CS2Plan.planBudget(cand, free);
   const minCost = Math.min(...cand.map((o) => o.buy_cost).filter((v) => v > 0));
   const planHtml = !BUDGET ? `<div class="s-card"><h3 class="s-h">Quanto você quer investir?</h3><span class="muted">Diga o total que topa deixar em skins e montamos um plano dividido entre várias.</span>
@@ -1029,7 +1045,7 @@ async function loadHoje() {
     : `<div class="s-card"><div class="s-row" style="justify-content:space-between;flex-wrap:wrap"><h3 class="s-h">Seu plano de hoje</h3><button type="button" class="btn" data-tabgo="setup">Mudar valor</button></div>
       <div class="s-two"><div class="s-box"><small>Livre para investir</small><b>${brl(free)}</b><small>de ${brl(BUDGET)}${inSkins ? ` · ${brl(inSkins)} já em skins` : ""}</small></div><div class="s-box"><small>Lucro esperado do plano</small><b style="color:var(--up)">${brl(plan.profit)}</b><small>usando ${brl(plan.spent)}</small></div></div>
       ${plan.lines.length ? plan.lines.map((l) => `<div class="s-ln" style="gap:10px"><span><b>${l.qty}×</b> ${esc(l.o.market_hash_name)} <small class="muted">na ${esc(l.o.buy_market)}</small></span><span style="display:flex;gap:8px;align-items:center;white-space:nowrap">${brl(l.cost)}<button type="button" class="btn" data-buy="${oKey(l.o)}">Como comprar</button></span></div>`).join("")
-        + `<small class="muted">No máximo 40% em uma skin só, para não depender de uma venda.${plan.left >= 1 ? ` Sobram ${brl(plan.left)}.` : ""}</small>`
+        + `<small class="muted">No máximo 40% em uma skin só (20% nas marcadas "Atenção"), e nada nas marcadas "Evite".${plan.left >= 1 ? ` Sobram ${brl(plan.left)}.` : ""}</small>`
         : `<span class="muted">${free < 1 ? "Todo o valor já está em skins. Quando vender, o plano volta." : isFinite(minCost) ? `Nenhuma sugestão cabe em ${brl(free)}. A mais barata hoje custa ${brl(minCost)}.` : "Sem sugestões nos sites marcados agora."}</span>`}</div>`;
   box.innerHTML = `
     <div class="s-row" style="justify-content:space-between;flex-wrap:wrap">
@@ -1046,7 +1062,7 @@ async function loadHoje() {
       <div class="s-row">${pic(o.market_hash_name)}<div><b style="display:block;line-height:1.3">${esc(o.market_hash_name)}</b><span class="s-sem ${sm.c}" style="margin-top:6px">● ${sm.t}</span></div></div>
       <div class="s-two"><div class="s-box"><small>Compre na ${esc(o.buy_market)}</small><b>${brl(o.buy_price)}</b></div><div class="s-box"><small>Venda na ${esc(o.sell_market)} em 7 dias</small><b>~${brl(o.exit_price)}</b></div></div>
       <div>Lucro esperado <span class="s-up">${brl(o.net_profit)}</span> <span class="muted">· no máximo ${maxQty(o)}</span></div>
-      ${sm.c === "at" ? `<small style="color:var(--warn)">Atenção: ${esc(sm.why)}.</small>` : ""}
+      ${sm.c !== "ok" ? `<small style="color:var(--${sm.c === "no" ? "down" : "warn"})">${sm.t}: ${esc(sm.why)}.</small>` : ""}
       <button type="button" class="${i ? "s-go2" : "s-go"}" data-buy="${oKey(o)}">Ver como comprar</button></div>`; }).join("")}</div>
       ${best.length > 3 ? `<button type="button" class="s-go2" id="hojeMore" style="align-self:center">${HOJE_ALL ? "Mostrar só as 3 melhores" : `Ver mais ${Math.min(best.length, 12) - 3} sugestões`}</button>` : ""}`
     : `<div class="s-card"><b>Nenhuma compra boa agora nos sites marcados acima.</b><span class="muted">A lista é refeita a cada 10 minutos. Você pode marcar mais sites onde consegue vender, ou ver todas as rotas no modo avançado.</span></div>`}
@@ -1125,6 +1141,7 @@ async function loadBuy() {
   if (!item) { box.innerHTML = back + `<div class="s-card">Escolha uma compra na tela Hoje.</div>`; return; }
   const { data: o } = await sb.from("opportunities").select("*").eq("item_id", item).eq("buy_source", bs).eq("sell_source", ss).maybeSingle();
   if (!o) { box.innerHTML = back + `<div class="s-card"><b>Essa oportunidade mudou.</b><span class="muted">Os preços foram atualizados e ela não compensa mais. Volte para Hoje e veja as sugestões atuais.</span></div>`; return; }
+  await loadHist7([o.item_id]);
   const sm = semaforo(o), limit = o.buy_price * 1.05, url = marketUrl(o.buy_market, o.market_hash_name);
   box.innerHTML = `${back}
     <div style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">${pic(o.market_hash_name, true)}<h2 class="s-h" style="font-size:30px">${esc(o.market_hash_name)}</h2><span class="s-sem ${sm.c}" style="align-self:center">● ${sm.t}: ${esc(sm.why)}</span></div>
