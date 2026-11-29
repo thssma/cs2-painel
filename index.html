@@ -48,6 +48,8 @@ table.sortable th.asc::after{content:" ▲";color:var(--acc)}table.sortable th.d
 .rrow small{color:var(--mute);font-size:12px}.pill{display:inline-block;min-width:22px;text-align:center;padding:0 6px;border-radius:99px;font-size:12px;font-weight:700;margin-right:4px}
 .pill.c{background:color-mix(in srgb,var(--up) 22%,transparent);color:var(--up)}.pill.a{background:var(--bg);color:var(--mute)}
 .rrow.dim{opacity:.6}
+.liq{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.liq::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.liq.hi::before{background:var(--up)}.liq.md::before{background:var(--warn)}.liq.lo::before{background:var(--down)}
 .rtop{display:flex;flex-direction:column}.rtop .rrow{grid-template-columns:auto 1fr auto auto;gap:4px 14px;padding:10px 16px}
 .rtop .rrow .rk{color:var(--mute);font:600 13px Inter;width:18px}.rtop .rrow .mk2{font:600 17px "Barlow Condensed",Inter}.rtop .rrow .mk2 i{font-style:normal;color:var(--acc);padding:0 4px}
 .rtop .rrow .nums{color:var(--mute);font-size:12px;text-align:right;white-space:nowrap}.rtop .rrow .go{grid-row:auto}
@@ -180,7 +182,7 @@ button.btn.sm{min-height:32px;min-width:32px;padding:4px 8px;font-size:15px}butt
     </div>
     <div class="card" id="arbCfg" hidden><div class="dlg-b"></div></div>
     <div class="card"><div class="scroll"><table class="sortable dense">
-      <thead><tr><th>Skin</th><th class="n">Compra</th><th class="n">Venda</th><th class="n">Recebe</th><th class="n" title="Risco da trava de 7 dias">Risco</th><th class="n">Lucro</th><th class="n">Margem</th><th class="n" title="Confiança 0–100">Conf.</th><th class="n">Vend./dia</th><th class="n" title="Mediana 7d vs 30d">Tend.</th><th>Veredito</th><th class="nosort">Obs.</th><th class="nosort acts-h" title="☆ watchlist · ＋ registrar compra">Ações</th></tr></thead>
+      <thead><tr><th>Skin</th><th class="n">Compra</th><th class="n">Venda</th><th class="n">Recebe</th><th class="n" title="Risco da trava de 7 dias">Risco</th><th class="n">Lucro</th><th class="n">Margem</th><th class="n" title="Confiança 0–100">Conf.</th><th class="n" title="Vendas por semana · 🟢 ≥35 alta · 🟡 10–34 média · 🔴 <10 baixa">Vend./sem.</th><th class="n" title="Mediana 7d vs 30d">Tend.</th><th>Veredito</th><th class="nosort">Obs.</th><th class="nosort acts-h" title="☆ watchlist · ＋ registrar compra">Ações</th></tr></thead>
       <tbody id="arbRows"></tbody></table></div></div>
   </section>
 
@@ -203,7 +205,7 @@ button.btn.sm{min-height:32px;min-width:32px;padding:4px 8px;font-size:15px}butt
   <section data-panel="trades" hidden><div id="tradesBox"></div></section>
 
   <section data-panel="hist" hidden>
-    <div class="bar"><select id="idxKind" aria-label="Índice"><option value="market">Mercado geral</option><option value="category">Por categoria</option><option value="weapon">Por arma</option></select><span class="muted">Índice de 12 meses (base 100), média semanal das variações de preço na Steam dos itens com ≥ 1 venda/dia.</span></div>
+    <div class="bar"><select id="idxKind" aria-label="Índice"><option value="market">Mercado geral</option><option value="category">Por categoria</option><option value="weapon">Por arma</option></select><span class="muted">Índice de 12 meses (base 100), média semanal das variações de preço na Steam dos itens com ≥ 7 vendas/semana.</span></div>
     <div class="card"><div id="idxChart" class="fig"></div></div>
     <h3 class="h3" style="margin-top:18px">Itens vs. último ano</h3>
     <p class="muted">Preço atual da Steam comparado ao último ano (histórico do Mercado Steam). <b>Abaixo da média</b> = possível base de compra; <b>acima</b> = possível base de venda. <span id="histStatus"></span></p>
@@ -211,11 +213,11 @@ button.btn.sm{min-height:32px;min-width:32px;padding:4px 8px;font-size:15px}butt
       <button type="button" class="btn pri" data-m="cheap">Abaixo da média de 1 ano</button>
       <button type="button" class="btn" data-m="exp">Acima da média de 1 ano</button>
       <button type="button" class="btn" data-m="ath">Mais longe do recorde</button>
-      <select id="histVol" aria-label="Liquidez"><option value="1">≥ 1 venda/dia</option><option value="5">≥ 5 vendas/dia</option><option value="20">≥ 20 vendas/dia</option><option value="0">Qualquer</option></select>
+      <select id="histVol" aria-label="Liquidez"><option value="1">≥ 7 vendas/semana</option><option value="5">≥ 35 vendas/semana</option><option value="20">≥ 140 vendas/semana</option><option value="0">Qualquer</option></select>
       <select id="histCat" aria-label="Categoria"><option value="">Todas as categorias</option><option value="weapon">Armas</option><option value="knife">Facas</option><option value="gloves">Luvas</option><option value="case">Caixas</option><option value="sticker">Adesivos</option><option value="agent">Agentes</option></select>
     </div>
     <div class="card"><div class="scroll"><table class="sortable dense">
-      <thead><tr><th>Skin</th><th class="n">Steam agora</th><th class="n">Média 1 ano</th><th class="n">vs média</th><th>Faixa 1 ano</th><th class="n">Recorde</th><th class="n">vs recorde</th><th class="n">30d</th><th class="n">90d</th><th class="n">Vend./dia</th><th class="n">Skinport</th></tr></thead>
+      <thead><tr><th>Skin</th><th class="n">Steam agora</th><th class="n">Média 1 ano</th><th class="n">vs média</th><th>Faixa 1 ano</th><th class="n">Recorde</th><th class="n">vs recorde</th><th class="n">30d</th><th class="n">90d</th><th class="n" title="Vendas por semana na Steam · 🟢 ≥35 · 🟡 10–34 · 🔴 <10">Vend./sem.</th><th class="n">Skinport</th></tr></thead>
       <tbody id="histRows"></tbody></table></div></div>
   </section>
 
@@ -425,7 +427,7 @@ function selectVariant(v) {
     const what = p.source === 3 ? "mediana de vendas 7d" : p.source === 1 ? `menor anúncio${p.sold_7d ? ` · ${p.sold_7d} vendas/7d` : ""}` : "menor anúncio";
     return `<div class="site ${isBest ? "best" : ""}"><span><b>${esc(p.market)}</b>${isBest ? ` <span class="tag t-alta">mais barato</span>` : ""}<small>${what}${p.buy_order ? ` · oferta de compra ${brl(p.buy_order)}` : ""}</small></span><strong>${brl(val)}</strong></div>`;
   }).join("") : `<p class="muted">Sem preços recentes para esta variação.</p>`);
-  $("dFacts").innerHTML = [["Status", tag(v.status)], ["Vendas 7d", num(v.sold_7d)], ["24h", `<span class="${cls(v.chg_24h)}">${pct(v.chg_24h)}</span>`], ["7d", `<span class="${cls(v.chg_7d)}">${pct(v.chg_7d)}</span>`],
+  $("dFacts").innerHTML = [["Status", tag(v.status)], ["Vendas na semana", v.sold_7d == null ? "—" : liqWeek(v.sold_7d / 7)], ["24h", `<span class="${cls(v.chg_24h)}">${pct(v.chg_24h)}</span>`], ["7d", `<span class="${cls(v.chg_7d)}">${pct(v.chg_7d)}</span>`],
     ["Previsão 7d", v.forecast7 == null ? "—" : brl(v.forecast7)], ["Faixa 95%", v.forecast_lo == null ? "—" : `${brl(v.forecast_lo)} – ${brl(v.forecast_hi)}`]]
     .map(([l, x]) => `<div><small class="muted">${esc(l)}</small><b>${x}</b></div>`).join("");
   const same = dlg.variants.filter((x) => kindOf(x) === dlg.kind);
@@ -606,7 +608,7 @@ async function loadArb() {
       <td class="n down" data-v="${o.hold_risk ?? 0}">${o.hold_risk ? "−" + brl(o.hold_risk) : "—"}</td>
       <td class="n up">${brl(o.net_profit)}</td><td class="n up">${pct(o.margin)}</td>
       <td class="n" data-v="${o.confidence ?? ""}">${conf(o.confidence)}</td>
-      <td class="n" data-v="${o.sold_per_day ?? ""}" title="${esc(o.liquidity_basis ?? "")}">${o.sold_per_day == null ? "—" : String(o.sold_per_day).replace(".", ",")}${o.sell_source === 1 ? "" : `<sup class="muted" title="${esc(o.liquidity_basis ?? "")}">*</sup>`}</td>
+      <td class="n" data-v="${o.sold_per_day ?? ""}">${liqWeek(o.sold_per_day, o.sell_source !== 1)}</td>
       <td class="n ${cls(o.trend_7_30)}">${pct(o.trend_7_30)}</td>
       <td><span class="tag ${VERDICT[o.verdict]?.[1] ?? ""}">${esc(VERDICT[o.verdict]?.[0] ?? o.verdict)}</span>${o.guaranteed ? `<br><span class="tag t-alta" title="Lucro mesmo vendendo para a maior oferta de compra">garantida</span>` : ""}</td>
       <td class="obs"><small class="muted">${(o.notes ?? []).map(esc).join(" · ") || "—"}</small></td>
@@ -788,7 +790,7 @@ async function loadHist() {
       <td class="n">${brl(h.ath)}<br><small class="muted">${h.ath_date ? new Date(h.ath_date + "T12:00").toLocaleDateString("pt-BR", { month: "short", year: "numeric" }) : ""}</small></td>
       <td class="n ${cls(h.vs_ath)}">${pct(h.vs_ath)}</td>
       <td class="n ${cls(h.chg_30)}">${pct(h.chg_30)}</td><td class="n ${cls(h.chg_90)}">${pct(h.chg_90)}</td>
-      <td class="n">${String(h.avgvol30 ?? "—").replace(".", ",")}</td>
+      <td class="n" data-v="${h.avgvol30 ?? ""}">${liqWeek(h.avgvol30)}</td>
       <td class="n">${brl(h.skinport_price)}</td></tr>`).join("")
     : `<tr><td colspan="11" class="empty">Sem itens com esses filtros ainda. A carga do histórico Steam vai preenchendo esta lista.</td></tr>`;
 }
@@ -811,7 +813,7 @@ async function drawSteamHistory(v) {
   $("dHist").innerHTML = `<h3 class="h3" style="margin-top:14px">Histórico Steam (preços da Steam, com a taxa dela)</h3>
     <div class="facts">${[["Agora (7d)", brl(h.d7_median)], ["Média 30d", brl(h.d30_median)], ["Média 90d", brl(h.d90_median)], ["Média 1 ano", brl(h.y1_median)],
       ["Mín. 1 ano", brl(h.y1_low)], ["Máx. 1 ano", brl(h.y1_high)], ["Recorde", `${brl(h.ath)}<small class="muted"> ${d(h.ath_date)}</small>`],
-      ["Mínima histórica", `${brl(h.atl)}<small class="muted"> ${d(h.atl_date)}</small>`], ["Vendas/dia (30d)", String(h.avgvol30 ?? "—").replace(".", ",")]]
+      ["Mínima histórica", `${brl(h.atl)}<small class="muted"> ${d(h.atl_date)}</small>`], ["Vendas/semana (Steam)", liqWeek(h.avgvol30)]]
       .map(([l, x]) => `<div><small class="muted">${l}</small><b>${x}</b></div>`).join("")}</div><div id="dHistChart" class="fig"></div>`;
   if (!h.weekly_start && !h.daily_start) return;
   const day = 864e5, t0w = h.weekly_start ? new Date(h.weekly_start + "T00:00Z").getTime() : 0, t0d = h.daily_start ? new Date(h.daily_start + "T00:00Z").getTime() : null;
@@ -838,6 +840,9 @@ async function loadIndex() {
 }
 
 
+// liquidity: sales per week + traffic-light (≥35 high, 10–34 medium, <10 low)
+const liqWeek = (perDay, est) => { if (perDay == null) return "—"; const w = Math.round(perDay * 7), c = w >= 35 ? "hi" : w >= 10 ? "md" : "lo";
+  return `<span class="liq ${c}" title="${w >= 35 ? "Liquidez alta: costuma vender no mesmo dia" : w >= 10 ? "Liquidez média: vende em 1–3 dias" : "Liquidez baixa: pode ficar parada"}${est ? " · estimado pelas vendas da Skinport" : ""}">${num(w)}${est ? "<sup>*</sup>" : ""}</span>`; };
 const unlockIn = (iso) => { if (!iso) return ""; const h = (new Date(iso) - Date.now()) / 36e5; return h <= 0 ? "liberado" : h < 24 ? `libera em ${Math.ceil(h)} h` : `libera em ${Math.ceil(h / 24)} d`; };
 const lockTag = (iso, qty) => iso && new Date(iso) > Date.now() ? ` <span class="tag t-baixa_liquidez" title="Trava de troca até ${new Date(iso).toLocaleString("pt-BR")}">🔒 ${qty ? qty + " · " : ""}${unlockIn(iso)}</span>` : "";
 const needLogin = (box) => { $(box).innerHTML = `<div class="card empty">Nenhum item.</div>`; };
