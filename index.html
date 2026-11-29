@@ -1097,8 +1097,11 @@ async function loadMine() {
   const val = port.reduce((t, h) => t + (h.value_now ?? 0), 0), gain = sold.reduce((t, x) => t + (x.realized_profit ?? 0), 0);
   const openIds = new Set(open.map((t) => t.item_id));
   const loose = port.filter((h) => !openIds.has(h.item_id)).slice(0, 8);
-  const syncTxt = syncR.data?.last_error ? `<span style="color:var(--warn)">${esc(syncR.data.last_error === "inventário privado" ? "Seu inventário Steam está privado: deixe público em Steam › Editar perfil › Privacidade › Inventário." : syncR.data.last_error)}</span>`
-    : `Inventário lido sozinho a cada 30 min${syncR.data?.last_ok ? ` · última leitura ${ago((Date.now() - new Date(syncR.data.last_ok)) / 36e5)}` : ""}`;
+  const err = syncR.data?.last_error ?? "", lastOk = syncR.data?.last_ok ? ` · última leitura ${ago((Date.now() - new Date(syncR.data.last_ok)) / 36e5)}` : "";
+  const syncTxt = !err ? `Inventário lido sozinho a cada 30 min${lastOk}`
+    : `<span style="color:var(--warn)">${err === "inventário privado" ? "Seu inventário Steam está privado: deixe público em Steam › Editar perfil › Privacidade › Inventário."
+      : /429/.test(err) ? "A Steam pediu uma pausa nas consultas. Tentamos de novo sozinhos na próxima rodada (30 min)."
+      : "Não conseguimos ler o inventário agora. Tentamos de novo em 30 min."}</span>${lastOk}`;
   box.innerHTML = `<h2 class="s-h" style="font-size:32px">Minhas skins</h2>
     <div class="s-card"><div class="s-two"><div><small class="muted">Suas skins valem hoje</small><div class="s-big">${brl(val)}</div></div><div><small class="muted">Lucro com vendas registradas</small><div class="s-big" style="color:${gain >= 0 ? "var(--up)" : "var(--down)"}">${brl(gain)}</div></div></div><small class="muted">${syncTxt}</small></div>
     <h3 class="s-h">Em andamento</h3>
@@ -1141,7 +1144,7 @@ async function loadSell() {
   if (!best) { box.innerHTML = back + `<div class="s-card"><b>Sem preço de venda agora.</b><span class="muted">Os preços desta skin não chegaram na última coleta. Tente de novo em alguns minutos.</span></div>`; return; }
   const url = marketUrl(best.label, t.market_hash_name), profit = best.recv - paid;
   box.innerHTML = `${back}
-    <div class="s-row">${pic(t.market_hash_name)}<div><h2 class="s-h" style="font-size:28px">${esc(t.market_hash_name)}</h2><small style="color:var(--up);font-weight:600">Trava liberada · pronta para vender</small></div></div>
+    <div class="s-row">${pic(t.market_hash_name)}<div><h2 class="s-h" style="font-size:28px">${esc(t.market_hash_name)}</h2>${stageOf(t) === 2 ? `<small style="color:var(--up);font-weight:600">Trava liberada · pronta para vender</small>` : `<small style="color:var(--warn);font-weight:600">${stageOf(t) === 1 ? `Ainda na trava (${unlockIn(t.tradable_after)}): dá para anunciar só quando liberar` : "Ainda não apareceu no seu inventário"}</small>`}</div></div>
     <div class="s-grid">
     <div class="s-card" style="text-align:center"><small class="muted">Anuncie na ${esc(best.label)} por</small><div class="s-big" style="font-size:46px">${brl(best.ask)}</div>
       <button type="button" class="s-go2" id="copyAsk" style="align-self:center;min-height:44px">Copiar preço</button>
