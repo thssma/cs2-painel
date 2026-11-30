@@ -960,6 +960,8 @@ async function loadWeekly() {
 // ------------------------------------------------ Modo simples: Hoje + Como comprar
 let MODE = (() => { try { return localStorage.getItem("cs2mode") || "simple"; } catch { return "simple"; } })();
 const SELL_SITES = ["CSFloat", "DashSkins", "Market.CSGO", "LIS-SKINS", "CS.MONEY", "CS.TRADE", "Skinport", "Buff163"];
+const sellMarked = (label) => SELL_OK.some((m) => label === m || String(label).startsWith(`${m} (`));
+const sellLabels = () => SELL_OK.flatMap((m) => m === "DashSkins" ? [m, "DashSkins (na hora)"] : [m]);
 let SELL_OK = (() => { try { const v = JSON.parse(localStorage.getItem("cs2sell")); return Array.isArray(v) && v.length ? v : ["CSFloat", "DashSkins"]; } catch { return ["CSFloat", "DashSkins"]; } })();
 let HOJE_ALL = false, BUY_KEY = null;
 let BUDGET = (() => { try { return Math.max(0, +localStorage.getItem("cs2budget") || 0); } catch { return 0; } })();
@@ -988,7 +990,7 @@ function marketUrl(market, name) {
   return ({ skinport: `https://skinport.com/market?search=${q}`, buff163: `https://buff.163.com/market/csgo#tab=selling&page_num=1&search=${q}`,
     csfloat: `https://csfloat.com/search?market_hash_name=${q}`, "market.csgo": `https://market.csgo.com/en/?search=${q}`,
     "cs.money": `https://cs.money/market/buy/?search=${q}`, "lis-skins": `https://lis-skins.com/market/csgo/?query=${q}`,
-    "cs.trade": "https://cs.trade/#trader", dashskins: `https://dashskins.com.br/?search=${q}`, steam: `https://steamcommunity.com/market/listings/730/${q}` })[String(market).toLowerCase()] ?? null;
+    "cs.trade": "https://cs.trade/#trader", dashskins: `https://dashskins.com.br/?search=${q}`, "dashskins (na hora)": "https://dashskins.com.br/user/sell?type=instant", steam: `https://steamcommunity.com/market/listings/730/${q}` })[String(market).toLowerCase()] ?? null;
 }
 // traffic light from the numbers the arbitrage already computes
 // Steam history (d7/d90 medians) per item, to catch price spikes the 7-day trend misses
@@ -1018,7 +1020,7 @@ const ago = (h) => h == null ? "" : h < 1 ? `há ${Math.max(1, Math.round(h * 60
 async function loadHoje() {
   const box = $("hojeBox");
   const [{ data: opps, error }, { data: acc }, mine] = await Promise.all([
-    sb.from("opportunities").select("*").eq("verdict", "comprar").in("sell_market", SELL_OK).order("score", { ascending: false, nullsFirst: false }).limit(80),
+    sb.from("opportunities").select("*").eq("verdict", "comprar").in("sell_market", sellLabels()).order("score", { ascending: false, nullsFirst: false }).limit(80),
     sb.from("v_route_accuracy").select("evaluated,hits"),
     getOwner() ? sb.from("v_trades").select("id,market_hash_name,buy_price,buy_source,buy_market,sell_market,tradable_after,bought_at,predicted_profit,assetid").eq("owner", getOwner()).is("sold_at", null) : Promise.resolve({ data: [] })]);
   if (error) { box.innerHTML = `<div class="card empty err">${esc(error.message)}</div>`; return; }
@@ -1236,7 +1238,7 @@ async function loadSell() {
     const f = fees[p.source]; if (!f?.can_sell) return null;
     const ask = p.source === 3 ? (p.median_7d ?? p.price_median) : p.price_min ? Math.floor(p.price_min * 0.98 * 100) / 100 : null;
     if (!ask) return null;
-    return { src: p.source, label: f.label, ask, recv: ask * (1 - f.sell_fee) * (1 - f.withdraw_fee), cash: f.cash_out !== false, ok: SELL_OK.includes(f.label) };
+    return { src: p.source, label: f.label, ask, recv: ask * (1 - f.sell_fee) * (1 - f.withdraw_fee), cash: f.cash_out !== false, ok: sellMarked(f.label) };
   }).filter(Boolean).sort((a, b) => (b.ok && b.cash) - (a.ok && a.cash) || b.recv - a.recv);
   const best = opts[0];
   if (!best) { box.innerHTML = back + `<div class="s-card"><b>Sem preço de venda agora.</b><span class="muted">Os preços desta skin não chegaram na última coleta. Tente de novo em alguns minutos.</span></div>`; return; }
