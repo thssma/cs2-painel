@@ -42,10 +42,12 @@
    * the recent trend (Skinport 7d change) and how fast it sells.
    * @param {{y1_low?:number, y1_high?:number, d7_median?:number, d90_median?:number}} h Steam history row
    * @param {{chg7?:number|null, perDay?:number|null}} m market data: 7d change (0.05 = +5%), sales per day
+   * @param {Array<{side:"buy"|"sell", code:string, n:number, hit_rate:number}>} [acc] past hit rate of each signal
+   *   key (v_timing_accuracy, code = k): a go/avoid/hold signal that was right < 45% of 20+ times is downgraded to neutral
    * @returns {{pos:number|null, buy:{c:"ok"|"at"|"no", t:string}, sell:{c:"ok"|"at"|"no", t:string}, why:string[]}}
    *   c: ok = go, at = wait/neutral, no = avoid · pos: 0 = 1-year low, 1 = 1-year high
    */
-  function timing(h, m = {}) {
+  function timing(h, m = {}, acc = []) {
     const low = Number(h?.y1_low), high = Number(h?.y1_high), d7 = Number(h?.d7_median);
     const pos = low > 0 && high > low && d7 > 0 ? Math.min(1, Math.max(0, (d7 - low) / (high - low))) : null;
     const chg = Number.isFinite(m.chg7) ? m.chg7 : null, perDay = Number.isFinite(m.perDay) ? m.perDay : null;
@@ -55,19 +57,29 @@
     else if (chg != null && chg >= 0.05) why.push("subindo na semana");
     if (sp?.kind === "up") why.push("pico recente (tende a voltar)");
     if (perDay != null && perDay < 1) why.push("vende pouco");
+    // every call has a key (k) so the system can learn the hit rate of each kind of signal separately
     let buy;
-    if (sp?.kind === "up") buy = { c: "no", t: "Evite: subiu rápido demais" };
-    else if (perDay != null && perDay < 1) buy = { c: "no", t: "Evite: vende pouco" };
-    else if (chg != null && chg <= -0.05) buy = { c: "at", t: "Espere: ainda está caindo" };
-    else if (pos != null && pos >= 0.75) buy = { c: "at", t: "Espere: está caro para o ano" };
-    else if (pos != null && pos <= 0.25) buy = { c: "ok", t: "Bom momento para comprar" };
-    else buy = { c: "at", t: "Preço normal: só compre com lucro garantido" };
+    if (sp?.kind === "up") buy = { k: "spike", c: "no", t: "Evite: subiu rápido demais" };
+    else if (perDay != null && perDay < 1) buy = { k: "thin", c: "no", t: "Evite: vende pouco" };
+    else if (pos != null && pos <= 0.25 && chg != null && chg <= -0.05) buy = { k: "dip", c: "ok", t: "Bom momento: caiu forte perto da mínima do ano" };
+    else if (chg != null && chg <= -0.05) buy = { k: "fall", c: "at", t: "Espere: ainda está caindo" };
+    else if (pos != null && pos >= 0.75) buy = { k: "high", c: "at", t: "Espere: está caro para o ano" };
+    else if (pos != null && pos <= 0.25) buy = { k: "low", c: "ok", t: "Bom momento para comprar" };
+    else buy = { k: "mid", c: "at", t: "Preço normal: só compre com lucro garantido" };
     let sell;
-    if (sp?.kind === "up" || (pos != null && pos >= 0.75)) sell = { c: "ok", t: "Bom momento para vender" };
-    else if (chg != null && chg <= -0.05 && (pos == null || pos > 0.25)) sell = { c: "ok", t: "Venda logo: está caindo" };
-    else if (pos != null && pos <= 0.25) sell = { c: "no", t: "Segure: está barata para o ano" };
-    else sell = { c: "at", t: "Preço normal: venda se já tiver lucro" };
-    return { pos, buy, sell, why };
+    if (sp?.kind === "up" || (pos != null && pos >= 0.75)) sell = { k: "peak", c: "ok", t: "Bom momento para vender" };
+    else if (chg != null && chg <= -0.05 && (pos == null || pos > 0.25)) sell = { k: "falling", c: "ok", t: "Venda logo: está caindo" };
+    else if (pos != null && pos <= 0.25) sell = { k: "cheap", c: "no", t: "Segure: está barata para o ano" };
+    else sell = { k: "mid", c: "at", t: "Preço normal: venda se já tiver lucro" };
+    const learned = (side, x) => {
+      const a = (acc ?? []).find((r) => r.side === side && r.code === x.k);
+      if (!a || !(a.n > 0)) return x;
+      const out = { ...x, hit: a.hit_rate, n: a.n };
+      if (x.c !== "at" && a.n >= 20 && a.hit_rate < 45) return { ...out, c: "at", t: side === "buy" ? (x.c === "ok" ? "Espere: esse sinal de compra errou muito nas últimas semanas" : "Sem sinal claro: evitar não tem acertado agora")
+        : x.c === "ok" ? "Sem pressa: esse sinal de venda errou muito nas últimas semanas" : "Sem sinal claro: segurar barata não tem dado certo agora (o mercado segue caindo)" };
+      return out;
+    };
+    return { pos, buy: learned("buy", buy), sell: learned("sell", sell), why };
   }
   g.CS2Plan = { planBudget, spike, timing };
 })(globalThis);

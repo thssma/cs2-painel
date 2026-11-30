@@ -879,9 +879,13 @@ $("histRows").addEventListener("click", (e) => {
 
 // "Vale comprar? / Vale vender?" (CS2Plan.timing): 1-year range position + 7d trend + volume
 const TCOLOR = { ok: "var(--up)", at: "var(--warn)", no: "var(--down)" };
+// past hit rate of each call (learn(), migration 035): shown next to the call and used to downgrade weak ones
+let TACC = null;
+const getTAcc = async () => TACC ??= ((await sb.from("v_timing_accuracy").select("side,code,n,hit_rate")).data ?? []);
 function timingBox(h, v, only) {
-  const r = CS2Plan.timing(h, { chg7: v?.chg_7d ?? null, perDay: v?.sold_7d != null ? v.sold_7d / 7 : null });
-  const line = (q, x) => `<div><small class="muted">${q}</small><b style="color:${TCOLOR[x.c]}">${esc(x.t)}</b></div>`;
+  const r = CS2Plan.timing(h, { chg7: v?.chg_7d ?? null, perDay: v?.sold_7d != null ? v.sold_7d / 7 : null }, TACC ?? []);
+  const hit = (x) => x.n >= 5 ? `<small class="muted">esse sinal acertou ${String(x.hit).replace(".", ",")}% de ${x.n} vezes (7 dias depois)</small>` : x.c !== "at" ? `<small class="muted">aprendendo: ainda poucos resultados</small>` : "";
+  const line = (q, x) => `<div><small class="muted">${q}</small><b style="color:${TCOLOR[x.c]}">${esc(x.t)}</b>${hit(x)}</div>`;
   const bar = r.pos == null ? "" : `<div title="Onde o preço está na faixa de 1 ano" style="position:relative;height:8px;border-radius:4px;margin:8px 0 2px;background:linear-gradient(90deg,var(--up),var(--warn),var(--down))"><span style="position:absolute;top:-4px;left:calc(${Math.round(r.pos * 100)}% - 2px);width:4px;height:16px;border-radius:2px;background:var(--fg,#fff)"></span></div><small class="muted" style="display:flex;justify-content:space-between"><span>mín. 1 ano ${brl(h.y1_low)}</span><span>máx. ${brl(h.y1_high)}</span></small>`;
   return `<div class="card" style="margin-top:14px;padding:12px 16px"><div class="facts">${only !== "sell" ? line("Vale comprar?", r.buy) : ""}${only !== "buy" ? line("Vale vender?", r.sell) : ""}</div>${bar}
     ${r.why.length ? `<small class="muted">${esc(r.why.join(" · "))}</small>` : ""}</div>`;
@@ -890,7 +894,7 @@ function timingBox(h, v, only) {
 // Steam history panel inside the skin window
 async function drawSteamHistory(v) {
   const id = v.item_id;
-  const { data: h } = await sb.from("steam_history").select("*").eq("item_id", id).maybeSingle();
+  const [{ data: h }] = await Promise.all([sb.from("steam_history").select("*").eq("item_id", id).maybeSingle(), getTAcc()]);
   if (dlg.sel?.item_id !== id) return;
   if (!h || h.status !== "ok") { $("dHist").innerHTML = `<p class="muted">Histórico Steam deste item ainda não carregado.</p>`; return; }
   const d = (s) => s ? new Date(s + "T12:00").toLocaleDateString("pt-BR") : "";
@@ -1049,8 +1053,8 @@ function marketUrl(market, name) {
 const STEAM7 = new Map();
 async function loadHist7(ids) {
   const miss = [...new Set(ids)].filter((id) => !STEAM7.has(id));
-  if (!miss.length) return;
-  const { data } = await sb.from("steam_history").select("item_id,d7_median,d90_median").in("item_id", miss.slice(0, 150));
+  if (!miss.length) { await getTAcc(); return; }
+  const [{ data }] = await Promise.all([sb.from("steam_history").select("item_id,d7_median,d90_median,y1_low,y1_high").in("item_id", miss.slice(0, 150)), getTAcc()]);
   for (const id of miss) STEAM7.set(id, null);
   for (const h of data ?? []) STEAM7.set(h.item_id, h);
 }
@@ -1062,7 +1066,12 @@ function semaforo(o) {
   if ((o.trend_7_30 ?? 0) < -0.03) why.push("o preço vem caindo");
   if ((o.sold_per_day ?? 0) < 3) why.push("vende devagar");
   if ((o.confidence ?? 0) < 65) why.push("os dados ainda são poucos");
-  return why.length ? { c: "at", t: "Atenção", why: why.join(", ") } : { c: "ok", t: "Seguro", why: "vende bem e o preço está estável" };
+  // timing (1-year range + what the system learned from its past calls)
+  const tm = CS2Plan.timing(STEAM7.get(o.item_id), { chg7: o.trend_7_30 ?? null, perDay: o.sold_per_day ?? null }, TACC ?? []);
+  if (tm.pos != null && tm.pos >= 0.75) why.push("está caro para o ano (pode cair durante a trava)");
+  if (/errou/.test(tm.buy.t)) why.push("esse tipo de sinal errou muito nas últimas semanas");
+  return why.length ? { c: "at", t: "Atenção", why: why.join(", ") }
+    : { c: "ok", t: "Seguro", why: tm.buy.c === "ok" ? `vende bem e está perto da mínima do ano${tm.buy.n >= 5 ? ` (sinal acertou ${String(tm.buy.hit).replace(".", ",")}%)` : ""}` : "vende bem e o preço está estável" };
 }
 const maxQty = (o) => Math.max(1, Math.floor((o.sold_per_day ?? 0) * 7 * 0.25));
 const oKey = (o) => `${o.item_id}-${o.buy_source}-${o.sell_source}`;
@@ -1328,7 +1337,7 @@ async function loadSell() {
   Object.assign(t, (await withHolds([t]))[0]);
   const [{ data: prices }, { data: sh }, { data: mk }] = await Promise.all([sb.rpc("item_prices", { p_item_ids: [t.item_id] }),
     sb.from("steam_history").select("y1_low,y1_high,d7_median,d90_median,status").eq("item_id", t.item_id).maybeSingle(),
-    sb.from("v_market").select("chg_7d,sold_7d").eq("item_id", t.item_id).maybeSingle()]);
+    sb.from("v_market").select("chg_7d,sold_7d").eq("item_id", t.item_id).maybeSingle(), getTAcc()]);
   const paid = t.buy_price * (1 + (fees[t.buy_source]?.buy_friction ?? 0));
   const opts = (prices ?? []).map((p) => {
     const f = fees[p.source]; if (!f?.can_sell) return null;
