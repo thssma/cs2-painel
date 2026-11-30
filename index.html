@@ -1249,7 +1249,7 @@ async function loadSell() {
       <div>Você recebe <b>${brl(best.recv)}</b> · pagou ${brl(paid)} · lucro <b style="color:${profit >= 0 ? "var(--up)" : "var(--down)"}">${brl(profit)}</b></div>
       <small class="muted">${best.src === 3 ? "Preço médio de venda dos últimos 7 dias." : "Um pouco abaixo do anúncio mais barato, para vender rápido."}</small></div>
     <div class="s-card"><h3 class="s-h">Onde vender</h3>
-      ${opts.slice(0, 5).map((x, i) => `<div class="s-box s-ln" style="${i === 0 ? "border:1px solid var(--up)" : ""}"><span><b>${esc(x.label)}</b><br><small style="color:${!x.cash ? "var(--warn)" : x.ok ? "var(--mute)" : "var(--warn)"}">${!x.cash ? "Vira saldo Steam, não sai em dinheiro" : x.ok ? "Você consegue sacar" : "Você não marcou como site onde saca"}</small></span><b>${brl(x.recv)}</b></div>`).join("")}
+      ${opts.slice(0, 5).map((x, i) => `<div class="s-box s-ln" style="${i === 0 ? "border:1px solid var(--up)" : ""}"><span><b>${esc(x.label)}</b><br><small style="color:${!x.cash ? "var(--warn)" : x.ok ? "var(--mute)" : "var(--warn)"}">${!x.cash ? (x.label === "Steam" ? "Vira saldo Steam, não sai em dinheiro" : "Vira saldo no site, não sai em dinheiro") : x.ok ? "Você consegue sacar" : "Você não marcou como site onde saca"}</small></span><b>${brl(x.recv)}</b></div>`).join("")}
       <small class="muted">Valores já sem as taxas de cada site.</small></div>
     </div>
     <div class="s-card"><h3 class="s-h">Como fazer</h3>
