@@ -483,7 +483,7 @@ $("dToggles").addEventListener("click", (e) => {
 async function renderActions(v) {
   if (!getOwner()) { $("dActions").innerHTML = ""; return; }
   const src = (await getSources()).filter((s) => s.can_buy);
-  $("dActions").innerHTML = `<form class="inline" id="wForm"><input id="wAbove" type="number" step="0.01" placeholder="Avisar acima de R$"><input id="wBelow" type="number" step="0.01" placeholder="Avisar abaixo de R$"><button class="btn pri">Adicionar à watchlist</button></form>
+  $("dActions").innerHTML = `<form class="inline" id="wForm"><input id="wAbove" type="number" step="0.01" placeholder="Avisar acima de R$ (vazio = máx. 1 ano)" style="min-width:230px"><input id="wBelow" type="number" step="0.01" placeholder="Avisar abaixo de R$ (vazio = mín. 1 ano)" style="min-width:230px"><button class="btn pri">Adicionar à watchlist</button></form>
     <form class="inline" id="hForm"><input id="hQty" type="number" min="1" value="1" style="width:90px" aria-label="Quantidade"><input id="hPrice" type="number" step="0.01" placeholder="Preço pago R$"><button class="btn">Adicionar à carteira</button></form>
     <form class="inline" id="tForm"><select id="tSrc" aria-label="Comprei em">${src.map((s) => `<option value="${s.id}">${esc(s.label ?? s.name)}</option>`).join("")}</select><input id="tPrice" type="number" step="0.01" placeholder="Paguei R$" required><button class="btn">Registrar compra (operação)</button></form>`;
 }
@@ -491,7 +491,11 @@ $("dActions").addEventListener("submit", async (e) => {
   e.preventDefault();
   const v = dlg.sel; if (!v) return;
   let res;
-  if (e.target.id === "wForm") res = await sb.from("watchlist").upsert({ owner: getOwner(), item_id: v.item_id, target_above: +$("wAbove").value || null, target_below: +$("wBelow").value || null });
+  if (e.target.id === "wForm") {
+    // empty fields = automatic targets from the 1-year min/max of the history chart (migration 033)
+    const up = +$("wAbove").value || null, down = +$("wBelow").value || null, auto = !up && !down;
+    res = await sb.from("watchlist").upsert({ owner: getOwner(), item_id: v.item_id, targets_auto: auto, ...(auto ? {} : { target_above: up, target_below: down }) });
+  }
   else if (e.target.id === "hForm") {
     if (!$("hPrice").value || !(+$("hPrice").value >= 0)) { $("hPrice").focus(); return; }
     res = await sb.from("holdings").insert({ owner: getOwner(), item_id: v.item_id, qty: Math.max(1, +$("hQty").value | 0), buy_price_brl: +$("hPrice").value });
@@ -881,14 +885,14 @@ const needLogin = (box) => { $(box).innerHTML = `<div class="card empty">Nenhum 
 
 async function loadWatch() {
   if (!getOwner()) return needLogin("watchBox");
-  const { data, error } = await sb.from("watchlist").select("item_id,target_above,target_below,items(market_hash_name),created_at").eq("owner", getOwner());
+  const { data, error } = await sb.from("watchlist").select("item_id,target_above,target_below,targets_auto,items(market_hash_name),created_at").eq("owner", getOwner());
   const ids = (data ?? []).map((w) => w.item_id);
   const { data: tr } = ids.length ? await sb.from("v_market").select("item_id,skinport_price,chg_7d,status").in("item_id", ids) : { data: [] };
   const m = Object.fromEntries((tr ?? []).map((t) => [t.item_id, t]));
   const { data: alerts } = await sb.from("alert_log").select("kind,payload,created_at").or(`owner.eq.${JSON.stringify(getOwner())},owner.is.null`).order("created_at", { ascending: false }).limit(20);
   $("watchBox").innerHTML = error ? `<p class="err">${esc(error.message)}</p>` : `<div class="grid2">
     <div class="card"><div class="scroll"><table class="sortable"><thead><tr><th>Skin</th><th class="n">Preço</th><th class="n">7d</th><th>Status</th><th class="n">Alvo ↑</th><th class="n">Alvo ↓</th><th class="nosort"></th></tr></thead><tbody>
-    ${data.length ? data.map((w) => { const t = m[w.item_id] ?? {}; return `<tr>${nameCell(w.items?.market_hash_name ?? "")}<td class="n">${brl(t.skinport_price)}</td><td class="n ${cls(t.chg_7d)}">${pct(t.chg_7d)}</td><td>${tag(t.status)}</td><td class="n">${brl(w.target_above)}</td><td class="n">${brl(w.target_below)}</td><td><button class="btn" data-unwatch="${w.item_id}">Remover</button></td></tr>`; }).join("") : `<tr><td colspan="7" class="empty">Abra uma skin na aba Mercado e adicione à watchlist.</td></tr>`}
+    ${data.length ? data.map((w) => { const t = m[w.item_id] ?? {}; return `<tr>${nameCell(w.items?.market_hash_name ?? "")}<td class="n">${brl(t.skinport_price)}</td><td class="n ${cls(t.chg_7d)}">${pct(t.chg_7d)}</td><td>${tag(t.status)}</td><td class="n" title="${w.targets_auto ? "Automático: máxima de 1 ano do gráfico" : "Definido por você"}">${brl(w.target_above)}${w.targets_auto && w.target_above ? `<br><small class="muted">auto</small>` : ""}</td><td class="n" title="${w.targets_auto ? "Automático: mínima de 1 ano do gráfico" : "Definido por você"}">${brl(w.target_below)}${w.targets_auto && w.target_below ? `<br><small class="muted">auto</small>` : ""}</td><td><button class="btn" data-unwatch="${w.item_id}">Remover</button></td></tr>`; }).join("") : `<tr><td colspan="7" class="empty">Abra uma skin na aba Mercado e adicione à watchlist.</td></tr>`}
     </tbody></table></div></div>
     <div class="card"><div class="dlg-h"><h2 style="margin:0;font-size:20px">Alertas recentes</h2></div><div class="dlg-b">${(alerts ?? []).length ? alerts.map((a) => `<p><b>${esc(a.payload?.name)}</b> — ${esc(a.kind)} <span class="muted">${new Date(a.created_at).toLocaleString("pt-BR")}</span></p>`).join("") : `<p class="muted">Nenhum alerta ainda. Alertas vêm das skins na watchlist.</p>`}</div></div></div>`;
 }
