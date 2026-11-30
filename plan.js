@@ -37,5 +37,37 @@
     const ratio = d7 / d90;
     return { ratio, kind: ratio >= up ? "up" : ratio <= down ? "down" : null };
   }
-  g.CS2Plan = { planBudget, spike };
+  /**
+   * "Vale comprar? / Vale vender?" for one skin: where the price sits in its 1-year range (Steam history),
+   * the recent trend (Skinport 7d change) and how fast it sells.
+   * @param {{y1_low?:number, y1_high?:number, d7_median?:number, d90_median?:number}} h Steam history row
+   * @param {{chg7?:number|null, perDay?:number|null}} m market data: 7d change (0.05 = +5%), sales per day
+   * @returns {{pos:number|null, buy:{c:"ok"|"at"|"no", t:string}, sell:{c:"ok"|"at"|"no", t:string}, why:string[]}}
+   *   c: ok = go, at = wait/neutral, no = avoid · pos: 0 = 1-year low, 1 = 1-year high
+   */
+  function timing(h, m = {}) {
+    const low = Number(h?.y1_low), high = Number(h?.y1_high), d7 = Number(h?.d7_median);
+    const pos = low > 0 && high > low && d7 > 0 ? Math.min(1, Math.max(0, (d7 - low) / (high - low))) : null;
+    const chg = Number.isFinite(m.chg7) ? m.chg7 : null, perDay = Number.isFinite(m.perDay) ? m.perDay : null;
+    const sp = spike(h), why = [];
+    if (pos != null) why.push(pos <= 0.25 ? "perto da mínima do ano" : pos >= 0.75 ? "perto da máxima do ano" : "no meio da faixa do ano");
+    if (chg != null && chg <= -0.05) why.push("caindo na semana");
+    else if (chg != null && chg >= 0.05) why.push("subindo na semana");
+    if (sp?.kind === "up") why.push("pico recente (tende a voltar)");
+    if (perDay != null && perDay < 1) why.push("vende pouco");
+    let buy;
+    if (sp?.kind === "up") buy = { c: "no", t: "Evite: subiu rápido demais" };
+    else if (perDay != null && perDay < 1) buy = { c: "no", t: "Evite: vende pouco" };
+    else if (chg != null && chg <= -0.05) buy = { c: "at", t: "Espere: ainda está caindo" };
+    else if (pos != null && pos >= 0.75) buy = { c: "at", t: "Espere: está caro para o ano" };
+    else if (pos != null && pos <= 0.25) buy = { c: "ok", t: "Bom momento para comprar" };
+    else buy = { c: "at", t: "Preço normal: só compre com lucro garantido" };
+    let sell;
+    if (sp?.kind === "up" || (pos != null && pos >= 0.75)) sell = { c: "ok", t: "Bom momento para vender" };
+    else if (chg != null && chg <= -0.05 && (pos == null || pos > 0.25)) sell = { c: "ok", t: "Venda logo: está caindo" };
+    else if (pos != null && pos <= 0.25) sell = { c: "no", t: "Segure: está barata para o ano" };
+    else sell = { c: "at", t: "Preço normal: venda se já tiver lucro" };
+    return { pos, buy, sell, why };
+  }
+  g.CS2Plan = { planBudget, spike, timing };
 })(globalThis);

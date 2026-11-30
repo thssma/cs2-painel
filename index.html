@@ -442,6 +442,7 @@ async function openSkin(g) {
   const { data: pr } = await sb.rpc("item_prices", { p_item_ids: dlg.variants.map((v) => v.item_id) });
   if (seq !== dlg.seq) return;
   for (const p of pr ?? []) (dlg.prices[p.item_id] ??= []).push(p);
+  await getFees();
   selectVariant(dlg.variants.find((v) => v.item_id === g.rep_item_id) ?? dlg.variants[0]);
 }
 
@@ -456,7 +457,10 @@ function selectVariant(v) {
     const val = p.source === 3 ? (p.median_7d ?? p.price_median) : p.price_min;
     const isBest = p.source !== 3 && val != null && val === best;
     const what = p.source === 3 ? "mediana de vendas 7d" : p.source === 1 ? `menor anúncio${p.sold_7d ? ` · ${p.sold_7d} vendas/7d` : ""}` : "menor anúncio";
-    return `<div class="site ${isBest ? "best" : ""}"><span><b>${esc(p.market)}</b>${isBest ? ` <span class="tag t-alta">mais barato</span>` : ""}<small>${what}${p.buy_order ? ` · oferta de compra ${brl(p.buy_order)}` : ""}</small></span><strong>${brl(val)}</strong></div>`;
+    const f = FEES?.[p.source], net = [];
+    if (f?.can_buy && p.source !== 3 && val) net.push(`você paga ≈ ${brl(val * (1 + (f.buy_friction ?? 0)))}`);
+    if (f?.can_sell && val) net.push(f.cash_out === false ? "venda vira saldo (sem saque)" : `vendendo aqui recebe ≈ ${brl((p.source === 3 ? val : val * 0.98) * (1 - f.sell_fee) * (1 - f.withdraw_fee))}`);
+    return `<div class="site ${isBest ? "best" : ""}"><span><b>${esc(p.market)}</b>${isBest ? ` <span class="tag t-alta">mais barato</span>` : ""}<small>${what}${p.buy_order ? ` · oferta de compra ${brl(p.buy_order)}` : ""}</small>${net.length ? `<small class="muted">${net.join(" · ")}</small>` : ""}</span><strong>${brl(val)}</strong></div>`;
   }).join("") : `<p class="muted">Sem preços recentes para esta variação.</p>`);
   $("dFacts").innerHTML = [["Status", tag(v.status)], ["Vendas na semana", v.sold_7d == null ? "—" : liqWeek(v.sold_7d / 7)], ["24h", `<span class="${cls(v.chg_24h)}">${pct(v.chg_24h)}</span>`], ["7d", `<span class="${cls(v.chg_7d)}">${pct(v.chg_7d)}</span>`],
     ["Previsão 7d", v.forecast7 == null ? "—" : brl(v.forecast7)], ["Faixa 95%", v.forecast_lo == null ? "—" : `${brl(v.forecast_lo)} – ${brl(v.forecast_hi)}`]]
@@ -514,7 +518,9 @@ async function drawChart(v) {
     sb.from("market_events").select("day,title").gte("day", new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10)),
   ]);
   if (dlg.sel?.item_id !== id) return;
-  const series = [1, 2].map((s) => { const h = (hist ?? []).filter((x) => x.source === s); return { x: h.map((x) => x.day), y: h.map((x) => x.price_close), name: s === 1 ? "Skinport" : "Buff163", mode: "lines+markers", line: { color: s === 1 ? "#e8912d" : "#4c8bf5" } }; }).filter((t) => t.x.length);
+  const COLORS = ["#e8912d", "#4a90d9", "#1f9d55", "#d64545", "#9b59b6", "#16a2b8", "#c9a227", "#8b95a5", "#e05c9a", "#6c7a89"];
+  const srcs = [...new Set((hist ?? []).map((x) => x.source))].filter((s) => s !== 3).sort((a, b) => (a === 1 ? -1 : b === 1 ? 1 : a - b));
+  const series = srcs.map((s, i) => { const h = (hist ?? []).filter((x) => x.source === s); return { x: h.map((x) => x.day), y: h.map((x) => x.price_close), name: FEES?.[s]?.label ?? `site ${s}`, mode: "lines", line: { color: COLORS[i % COLORS.length], width: s === 1 ? 2.5 : 1.5 } }; }).filter((x) => x.x.length);
   if (v.forecast7 != null && series[0]) {
     const lastDay = series[0].x.at(-1), f = new Date(new Date(lastDay).getTime() + 7 * 864e5).toISOString().slice(0, 10);
     series.push({ x: [lastDay, f], y: [series[0].y.at(-1), v.forecast7], name: "Tendência 7d", mode: "lines", line: { dash: "dot", color: "#e8912d" } });
@@ -570,6 +576,31 @@ async function loadRouteSel() {
     ROUTES.map((r) => `<option value="${r.buy_source}-${r.sell_source}" ${arbRoute === `${r.buy_source}-${r.sell_source}` ? "selected" : ""}>${esc(r.buy_market)} → ${esc(r.sell_market)} (${n(r)})</option>`).join("");
   setRouteTitle();
 }
+// overview of every site: price level vs the market, what you can do there, money in/out, volume, data age (034)
+const SITE_ROWS = [1, 2, 4, 5, 6, 7, 10, 9, 8, 3];
+function priceLevel(f, s) {
+  const k = s?.price_index;
+  if (!(k > 0)) return `<span class="muted">—</span>`;
+  if (!f.can_buy && f.can_sell) return `paga ~${Math.round(k)}% da média`;
+  const d = Math.round(k - 100);
+  return Math.abs(d) <= 2 ? "na média" : `<b class="${d < 0 ? "up" : "down"}">${Math.abs(d)}% ${d < 0 ? "mais barato" : "mais caro"}</b>`;
+}
+function sitesCard(fees, stats) {
+  const st = Object.fromEntries(stats.map((s) => [s.source, s]));
+  const yes = (b) => b ? "✓" : `<span class="muted">—</span>`;
+  const rows = SITE_ROWS.map((id) => fees[id]).filter(Boolean).map((f) => {
+    const s = st[f.id] ?? {}, age = s.last_ts ? (Date.now() - new Date(s.last_ts)) / 36e5 : null;
+    const out = f.can_sell ? `${Math.round((f.sell_fee + f.withdraw_fee) * 100)}%` : "—";
+    return `<tr><th>${esc(f.label)}</th><td>${priceLevel(f, s)}</td><td class="n">${yes(f.can_buy)}</td><td class="n">${yes(f.can_sell)}</td>
+      <td><small>${esc(f.deposit ?? "—")}${f.can_buy ? `<br><span class="muted">${f.deposit_cashable === false ? "saldo depositado não sai" : f.deposit_cashable ? "saldo depositado pode sacar" : "confirme se o saldo sai"}</span>` : ""}</small></td>
+      <td><small>${f.cash_out === false ? `<span class="down">sem saque</span>` : esc(f.payout ?? "—")}${f.cash_out !== false && f.payout_delay_days ? `<br><span class="muted">dinheiro em ~${f.payout_delay_days} dias</span>` : ""}</small></td>
+      <td class="n">${out}</td>
+      <td class="n">${s.sold_day != null ? `${num(Math.round(s.sold_day))}<br><small class="muted">${s.sold_basis === "real" ? "vendas reais" : "estimado"}</small>` : `<span class="muted" title="O site não mostra vendas">sem dados</span>`}</td>
+      <td class="n"><small class="${age != null && age > 14 ? "down" : "muted"}">${age == null ? "sem leitura" : ago(age)}${s.items ? `<br>${num(s.items)} skins` : ""}</small></td></tr>`;
+  }).join("");
+  return `<div class="card"><div class="dlg-h"><h2 style="margin:0;font-size:20px">Sites</h2><small class="muted">preço = menor anúncio comparado com a mediana dos sites, skin por skin · taxa = venda + saque</small></div>
+    <div class="scroll"><table><thead><tr><th>Site</th><th>Preço</th><th class="n">Compra</th><th class="n">Vende</th><th>Depósito</th><th>Saque</th><th class="n">Taxa</th><th class="n">Saída/dia</th><th class="n">Dados</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
 async function loadRoutesPage() {
   let ACC = {};
   try { const [, acc] = await Promise.all([fetchRoutes(), sb.from("v_route_accuracy").select("*")]); for (const a of acc.data ?? []) ACC[`${a.buy_source}-${a.sell_source}`] = a; } catch (e) { $("routesBox").innerHTML = `<div class="card empty err">${esc(e.message)}</div>`; return; }
@@ -585,12 +616,19 @@ async function loadRoutesPage() {
   const tot = (src, f) => ROUTES.filter((r) => r[f] === src).reduce((t, r) => t + r.n_comprar, 0);
   const rows = [...buys].sort((a, b) => tot(b[0], "buy_source") - tot(a[0], "buy_source"));
   const cols = [...sells].sort((a, b) => (a[0] === 3) - (b[0] === 3) || tot(b[0], "sell_source") - tot(a[0], "sell_source"));
-  $("routesBox").innerHTML = `
-    <div class="card"><div class="dlg-h"><h2 style="margin:0;font-size:20px">${top.length ? "Melhores rotas agora" : "Sem sinal de compra agora · maiores margens"}</h2><small class="muted">toque para ver os itens</small></div>
+  const [fees, { data: stats }] = await Promise.all([getFees(), sb.from("site_stats").select("*")]);
+  const dash = ROUTES.filter((r) => r.sell_source === 10).sort((a, b) => b.n_comprar - a.n_comprar || b.n_avaliar - a.n_avaliar);
+  $("routesBox").innerHTML = sitesCard(fees, stats ?? []) + `
+    <div class="card" style="margin-top:14px"><div class="dlg-h"><h2 style="margin:0;font-size:20px">${top.length ? "Melhores rotas agora" : "Sem sinal de compra agora · maiores margens"}</h2><small class="muted">toque para ver os itens</small></div>
       <div class="rtop">${list.map((r, i) => `<button type="button" class="rrow" data-r="${key(r)}"><span class="rk">${i + 1}</span>
         <span class="mk2">${esc(r.buy_market)}<i>→</i>${esc(r.sell_market)}</span>
         <span class="nums"><span class="pill c">${r.n_comprar}</span><span class="pill a">${r.n_avaliar}</span> ${pct(r.best_margin)} · até ${brl(r.best_profit)} · conf. ${r.avg_confidence ?? "—"}${r.n_guaranteed ? ` · ${r.n_guaranteed} garantida` : ""} ${acc(r)}</span>
         <span class="go">›</span></button>`).join("")}</div></div>
+    ${dash.length ? `<div class="card" style="margin-top:14px"><div class="dlg-h"><h2 style="margin:0;font-size:20px">Vender na DashSkins</h2><small class="muted">saque por PIX no seu CPF · toque para ver os itens</small></div>
+      <div class="rtop">${dash.map((r, i) => `<button type="button" class="rrow" data-r="${key(r)}"><span class="rk">${i + 1}</span>
+        <span class="mk2">${esc(r.buy_market)}<i>→</i>DashSkins</span>
+        <span class="nums"><span class="pill c">${r.n_comprar}</span><span class="pill a">${r.n_avaliar}</span> ${pct(r.best_margin)} · até ${brl(r.best_profit)} · conf. ${r.avg_confidence ?? "—"}</span>
+        <span class="go">›</span></button>`).join("")}</div></div>` : ""}
     <div class="card" style="margin-top:14px"><div class="dlg-h"><h2 style="margin:0;font-size:20px">Todas as rotas</h2><small class="muted">linha = onde compra · coluna = onde vende · <span class="pill c">n</span> comprar · <span class="pill a">n</span> avaliar</small></div>
       <div class="scroll"><table class="mx"><thead><tr><th></th>${cols.map(([, m]) => `<th>→ ${esc(m)}</th>`).join("")}</tr></thead><tbody>
       ${rows.map(([bs, bm]) => `<tr><th>${esc(bm)}</th>${cols.map(([ss]) => {
@@ -839,6 +877,16 @@ $("histRows").addEventListener("click", (e) => {
   openSkin({ group_key: h.group_key, market_hash_name: h.market_hash_name, rep_item_id: h.item_id, rep_name: h.market_hash_name });
 });
 
+// "Vale comprar? / Vale vender?" (CS2Plan.timing): 1-year range position + 7d trend + volume
+const TCOLOR = { ok: "var(--up)", at: "var(--warn)", no: "var(--down)" };
+function timingBox(h, v, only) {
+  const r = CS2Plan.timing(h, { chg7: v?.chg_7d ?? null, perDay: v?.sold_7d != null ? v.sold_7d / 7 : null });
+  const line = (q, x) => `<div><small class="muted">${q}</small><b style="color:${TCOLOR[x.c]}">${esc(x.t)}</b></div>`;
+  const bar = r.pos == null ? "" : `<div title="Onde o preço está na faixa de 1 ano" style="position:relative;height:8px;border-radius:4px;margin:8px 0 2px;background:linear-gradient(90deg,var(--up),var(--warn),var(--down))"><span style="position:absolute;top:-4px;left:calc(${Math.round(r.pos * 100)}% - 2px);width:4px;height:16px;border-radius:2px;background:var(--fg,#fff)"></span></div><small class="muted" style="display:flex;justify-content:space-between"><span>mín. 1 ano ${brl(h.y1_low)}</span><span>máx. ${brl(h.y1_high)}</span></small>`;
+  return `<div class="card" style="margin-top:14px;padding:12px 16px"><div class="facts">${only !== "sell" ? line("Vale comprar?", r.buy) : ""}${only !== "buy" ? line("Vale vender?", r.sell) : ""}</div>${bar}
+    ${r.why.length ? `<small class="muted">${esc(r.why.join(" · "))}</small>` : ""}</div>`;
+}
+
 // Steam history panel inside the skin window
 async function drawSteamHistory(v) {
   const id = v.item_id;
@@ -846,7 +894,7 @@ async function drawSteamHistory(v) {
   if (dlg.sel?.item_id !== id) return;
   if (!h || h.status !== "ok") { $("dHist").innerHTML = `<p class="muted">Histórico Steam deste item ainda não carregado.</p>`; return; }
   const d = (s) => s ? new Date(s + "T12:00").toLocaleDateString("pt-BR") : "";
-  $("dHist").innerHTML = `<h3 class="h3" style="margin-top:14px">Histórico Steam (preços da Steam, com a taxa dela)</h3>
+  $("dHist").innerHTML = timingBox(h, v) + `<h3 class="h3" style="margin-top:14px">Histórico Steam (preços da Steam, com a taxa dela)</h3>
     <div class="facts">${[["Agora (7d)", brl(h.d7_median)], ["Média 30d", brl(h.d30_median)], ["Média 90d", brl(h.d90_median)], ["Média 1 ano", brl(h.y1_median)],
       ["Mín. 1 ano", brl(h.y1_low)], ["Máx. 1 ano", brl(h.y1_high)], ["Recorde", `${brl(h.ath)}<small class="muted"> ${d(h.ath_date)}</small>`],
       ["Mínima histórica", `${brl(h.atl)}<small class="muted"> ${d(h.atl_date)}</small>`], ["Vendas/semana (Steam)", liqWeek(h.avgvol30)]]
@@ -1098,11 +1146,13 @@ async function loadSetup() {
   const box = $("setupBox");
   SETUP_SEL = new Set(SELL_OK);
   const [{ data: src }, syncR, autoR] = await Promise.all([
-    sb.from("sources").select("label,note,payout,payout_delay_days").in("label", SELL_SITES),
+    sb.from("sources").select("id,label,note,payout,payout_delay_days,can_buy,can_sell,site_stats(price_index,sold_day,sold_basis)").in("label", SELL_SITES),
     getOwner() ? sb.from("inventory_sync").select("last_ok,last_error,retry_after,items").eq("owner", getOwner()).maybeSingle() : Promise.resolve({ data: null }),
     getOwner() ? sb.rpc("get_csfloat_auto") : Promise.resolve({ data: null })]);
   const auto = autoR.data?.mine ? autoR.data : null;
-  const note = Object.fromEntries((src ?? []).map((x) => [x.label, [x.note, x.payout ? `Saque: ${x.payout}${x.payout_delay_days ? ` · dinheiro liberado ~${x.payout_delay_days} dias após a venda` : ""}` : ""].filter(Boolean).join(" — ")]));
+  const stOf = (x) => (Array.isArray(x.site_stats) ? x.site_stats[0] : x.site_stats) ?? {};
+  const note = Object.fromEntries((src ?? []).map((x) => { const s = stOf(x); return [x.label, [x.note, x.payout ? `Saque: ${x.payout}${x.payout_delay_days ? ` · dinheiro liberado ~${x.payout_delay_days} dias após a venda` : ""}` : "",
+    s.price_index > 0 ? `Preço: ${priceLevel(x, s).replace(/<[^>]+>/g, "")}` : "", s.sold_day != null ? `Saída: ~${num(Math.round(s.sold_day))}/dia (${s.sold_basis === "real" ? "vendas reais" : "estimado"})` : ""].filter(Boolean).join(" — ")]; }));
   const opt = (m) => { const on = SETUP_SEL.has(m); return `<button type="button" class="s-opt${on ? " on" : ""}" data-site="${esc(m)}" aria-pressed="${on}"><i>${on ? "✓" : ""}</i><span><b>${esc(m)}</b>${note[m] ? `<small>${esc(note[m])}</small>` : ""}</span></button>`; };
   let n = 0;
   box.innerHTML = `<h2 class="s-h" style="font-size:32px">${SETUP_DONE ? "Ajustes" : "Vamos configurar"}</h2>
@@ -1198,7 +1248,7 @@ $("buyBox").addEventListener("click", (e) => { if (e.target.closest("[data-back]
 
 // ------------------------------------------------ Modo simples: Minhas skins + Vender agora
 let SELL_ID = null, FEES = null;
-const getFees = async () => FEES ??= Object.fromEntries(((await sb.from("sources").select("id,label,sell_fee,withdraw_fee,buy_friction,cash_out,can_sell,payout,payout_delay_days")).data ?? []).map((x) => [x.id, x]));
+const getFees = async () => FEES ??= Object.fromEntries(((await sb.from("sources").select("id,label,sell_fee,withdraw_fee,buy_friction,cash_out,can_buy,can_sell,payout,payout_delay_days,deposit,deposit_cashable")).data ?? []).map((x) => [x.id, x]));
 // trades.hold_until (not in v_trades): lock of a skin kept on the site where it was bought (outside the Steam inventory)
 async function withHolds(rows) {
   const ids = (rows ?? []).filter((t) => !t.assetid).map((t) => t.id);
@@ -1276,7 +1326,9 @@ async function loadSell() {
   const [{ data: t }, fees] = await Promise.all([sb.from("v_trades").select("*").eq("owner", getOwner()).eq("id", SELL_ID).maybeSingle(), getFees()]);
   if (!t) { box.innerHTML = back + `<div class="s-card">Essa operação não foi encontrada.</div>`; return; }
   Object.assign(t, (await withHolds([t]))[0]);
-  const { data: prices } = await sb.rpc("item_prices", { p_item_ids: [t.item_id] });
+  const [{ data: prices }, { data: sh }, { data: mk }] = await Promise.all([sb.rpc("item_prices", { p_item_ids: [t.item_id] }),
+    sb.from("steam_history").select("y1_low,y1_high,d7_median,d90_median,status").eq("item_id", t.item_id).maybeSingle(),
+    sb.from("v_market").select("chg_7d,sold_7d").eq("item_id", t.item_id).maybeSingle()]);
   const paid = t.buy_price * (1 + (fees[t.buy_source]?.buy_friction ?? 0));
   const opts = (prices ?? []).map((p) => {
     const f = fees[p.source]; if (!f?.can_sell) return null;
@@ -1294,6 +1346,7 @@ async function loadSell() {
       <button type="button" class="s-go2" id="copyAsk" style="align-self:center;min-height:44px">Copiar preço</button>
       <div>Você recebe <b>${brl(best.recv)}</b> · pagou ${brl(paid)} · lucro <b style="color:${profit >= 0 ? "var(--up)" : "var(--down)"}">${brl(profit)}</b></div>
       <small class="muted">${best.src === 3 ? "Preço médio de venda dos últimos 7 dias." : "Um pouco abaixo do anúncio mais barato, para vender rápido."}</small></div>
+    ${sh?.status === "ok" ? timingBox(sh, mk, "sell").replace('class="card"', 'class="s-card"') : ""}
     <div class="s-card"><h3 class="s-h">Onde vender</h3>
       ${opts.slice(0, 5).map((x, i) => `<div class="s-box s-ln" style="${i === 0 ? "border:1px solid var(--up)" : ""}"><span><b>${esc(x.label)}</b><br><small style="color:${!x.cash ? "var(--warn)" : x.ok ? "var(--mute)" : "var(--warn)"}">${!x.cash ? (x.label === "Steam" ? "Vira saldo Steam, não sai em dinheiro" : "Vira saldo no site, não sai em dinheiro") : x.ok ? "Você consegue sacar" : "Você não marcou como site onde saca"}${x.cash && x.payout ? `<br><small class="muted">Saque: ${esc(x.payout)}${x.delay ? ` · dinheiro liberado ~${x.delay} dias depois da venda` : ""}</small>` : ""}</small></span><b>${brl(x.recv)}</b></div>`).join("")}
       <small class="muted">Valores já sem as taxas de cada site.</small></div>
