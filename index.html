@@ -1031,7 +1031,7 @@ async function loadHoje() {
   best.sort((a, b) => rank[semaforo(a).c] - rank[semaforo(b).c]);   // stable: keeps score order inside each group
   const list = best.slice(0, HOJE_ALL ? 12 : 3);
   const ev = (acc ?? []).reduce((t, a) => ({ e: t.e + a.evaluated, h: t.h + a.hits }), { e: 0, h: 0 });
-  const now = Date.now(), open = mine.data ?? [];
+  const now = Date.now(), open = await withHolds(mine.data);
   const ready = open.filter((t) => stageOf(t) === 2), locked = open.filter((t) => stageOf(t) < 2);
   const fresh = Math.min(...(opps ?? []).map((o) => o.data_age_h ?? 99));
   // "Quanto investir": budget minus what is already in skins, split across the best (safe first) suggestions
@@ -1056,7 +1056,7 @@ async function loadHoje() {
     </div>
     ${ready.length ? `<h3 class="s-h">Hora de vender</h3><div class="s-grid">${ready.map((t) => `<div class="s-card" style="border-color:var(--up)"><div class="s-row">${pic(t.market_hash_name)}<div><b>${esc(t.market_hash_name)}</b><div class="muted">A trava acabou · pagou ${brl(t.buy_price)}</div></div></div>
 <button type="button" class="s-go" data-sellgo="${t.id}">Vender agora</button></div>`).join("")}</div>` : ""}
-    ${locked.length ? `<div class="s-card" style="flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>${locked.length} na trava</b> <span class="muted">· ${locked.map((t) => `${esc(t.market_hash_name.replace(/ \(.+\)$/, ""))} ${t.tradable_after ? `(${unlockIn(t.tradable_after)})` : ""}`).join(" · ")}</span></span><button type="button" class="s-go2" data-tabgo="mine">Ver minhas skins</button></div>` : ""}
+    ${locked.length ? `<div class="s-card" style="flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>${locked.length} na trava</b> <span class="muted">· ${locked.map((t) => `${esc(t.market_hash_name.replace(/ \(.+\)$/, ""))} ${lockAt(t) ? `(${offsite(t) ? "no site, " : ""}${unlockIn(lockAt(t))})` : ""}`).join(" · ")}</span></span><button type="button" class="s-go2" data-tabgo="mine">Ver minhas skins</button></div>` : ""}
     ${planHtml}
     <div class="s-row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><h3 class="s-h">Compre hoje</h3>
       <div class="s-chips" role="group" aria-label="Sites onde você consegue vender e sacar"><small class="muted">Vendo em:</small>${SELL_SITES.map((m) => `<button type="button" data-sell="${esc(m)}" class="${SELL_OK.includes(m) ? "on" : ""}" aria-pressed="${SELL_OK.includes(m)}">${esc(m)}</button>`).join("")}</div></div>
@@ -1094,16 +1094,17 @@ async function loadSetup() {
   const box = $("setupBox");
   SETUP_SEL = new Set(SELL_OK);
   const [{ data: src }, syncR, autoR] = await Promise.all([
-    sb.from("sources").select("label,note").in("label", SELL_SITES),
+    sb.from("sources").select("label,note,payout,payout_delay_days").in("label", SELL_SITES),
     getOwner() ? sb.from("inventory_sync").select("last_ok,last_error,retry_after,items").eq("owner", getOwner()).maybeSingle() : Promise.resolve({ data: null }),
     getOwner() ? sb.rpc("get_csfloat_auto") : Promise.resolve({ data: null })]);
   const auto = autoR.data?.mine ? autoR.data : null;
-  const note = Object.fromEntries((src ?? []).map((x) => [x.label, x.note]));
+  const note = Object.fromEntries((src ?? []).map((x) => [x.label, [x.note, x.payout ? `Saque: ${x.payout}${x.payout_delay_days ? ` · dinheiro liberado ~${x.payout_delay_days} dias após a venda` : ""}` : ""].filter(Boolean).join(" — ")]));
   const opt = (m) => { const on = SETUP_SEL.has(m); return `<button type="button" class="s-opt${on ? " on" : ""}" data-site="${esc(m)}" aria-pressed="${on}"><i>${on ? "✓" : ""}</i><span><b>${esc(m)}</b>${note[m] ? `<small>${esc(note[m])}</small>` : ""}</span></button>`; };
   let n = 0;
   box.innerHTML = `<h2 class="s-h" style="font-size:32px">${SETUP_DONE ? "Ajustes" : "Vamos configurar"}</h2>
     ${SETUP_DONE ? "" : `<p class="muted" style="margin:0">Perguntas rápidas para as sugestões servirem para você. Dá para mudar depois em Ajustes.</p>`}
     <div class="s-card"><h3 class="s-h">${++n}. Onde você consegue vender e sacar o dinheiro?</h3><span class="muted">Só sugerimos compras que dá para vender nesses sites. Marque os sites onde você já tem conta e consegue sacar.</span>
+      <small class="muted">🪙 Saque em cripto (Binance): pendente de testar o primeiro saque. Até lá, marque só os sites onde você já sacou de verdade.</small>
       <div class="s-grid" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))">${SELL_SITES.map(opt).join("")}</div></div>
     ${getOwner() ? `<div class="s-card"><h3 class="s-h">${++n}. Seu inventário Steam</h3><span id="setInv">${syncR.data ? `${syncR.data.items != null && !syncR.data.last_error ? `<b>${syncR.data.items} skins</b> encontradas. ` : ""}${syncText(syncR.data)}` : "Ainda não lemos seu inventário."}</span>
       <button type="button" class="s-go2" id="setCheck" style="align-self:flex-start;min-height:44px">Verificar agora</button></div>` : ""}
@@ -1193,10 +1194,21 @@ $("buyBox").addEventListener("click", (e) => { if (e.target.closest("[data-back]
 
 // ------------------------------------------------ Modo simples: Minhas skins + Vender agora
 let SELL_ID = null, FEES = null;
-const getFees = async () => FEES ??= Object.fromEntries(((await sb.from("sources").select("id,label,sell_fee,withdraw_fee,buy_friction,cash_out,can_sell")).data ?? []).map((x) => [x.id, x]));
-// 0 = waiting to arrive, 1 = 7-day lock, 2 = ready to sell (manual trades without an asset count as ready after 7 days)
-const stageOf = (t) => t.tradable_after && new Date(t.tradable_after) > Date.now() ? 1
-  : !t.assetid && Date.now() - new Date(t.bought_at) < 7 * 864e5 ? 0 : 2;
+const getFees = async () => FEES ??= Object.fromEntries(((await sb.from("sources").select("id,label,sell_fee,withdraw_fee,buy_friction,cash_out,can_sell,payout,payout_delay_days")).data ?? []).map((x) => [x.id, x]));
+// trades.hold_until (not in v_trades): lock of a skin kept on the site where it was bought (outside the Steam inventory)
+async function withHolds(rows) {
+  const ids = (rows ?? []).filter((t) => !t.assetid).map((t) => t.id);
+  if (!ids.length) return rows ?? [];
+  const { data } = await sb.from("trades").select("id,hold_until").in("id", ids);
+  const h = Object.fromEntries((data ?? []).map((x) => [x.id, x.hold_until]));
+  return rows.map((t) => (h[t.id] ? { ...t, hold_until: h[t.id] } : t));
+}
+// lock date: the Steam one when the skin is in the inventory, else the site hold
+const lockAt = (t) => t.tradable_after ?? (!t.assetid ? t.hold_until : null);
+const offsite = (t) => !t.assetid && !!t.hold_until;
+// 0 = waiting to arrive, 1 = locked (Steam or on the site), 2 = ready to sell
+const stageOf = (t) => lockAt(t) && new Date(lockAt(t)) > Date.now() ? 1
+  : !t.assetid && !t.hold_until && Date.now() - new Date(t.bought_at) < 7 * 864e5 ? 0 : 2;
 function track(st) {
   const lab = ["Comprada", "Na trava", "Vender", "Vendida"];
   return `<div class="s-trk">${lab.map((_, i) => `<i class="${i < st ? "d" : i === st ? "c" : ""}"></i>`).join("")}</div><div class="s-lbl">${lab.map((l, i) => `<span class="${i === st ? "c" : ""}">${l}</span>`).join("")}</div>`;
@@ -1211,7 +1223,7 @@ async function loadMine() {
     sb.from("v_portfolio").select("item_id,market_hash_name,qty,value_now,pnl,locked_until,locked_qty").eq("owner", o).order("value_now", { ascending: false, nullsFirst: false }),
     sb.from("inventory_sync").select("last_ok,last_error,retry_after").eq("owner", o).maybeSingle(), getFees(),
     sb.from("csfloat_own").select("trade_id,price_cents,floor_cents,state").eq("state", "listed")]);
-  const open = openR.data ?? [], sold = soldR.data ?? [], port = portR.data ?? [];
+  const open = await withHolds(openR.data), sold = soldR.data ?? [], port = portR.data ?? [];
   const listed = Object.fromEntries((listedR.data ?? []).map((l) => [l.trade_id, l]));
   const val = port.reduce((t, h) => t + (h.value_now ?? 0), 0), gain = sold.reduce((t, x) => t + (x.realized_profit ?? 0), 0);
   const openIds = new Set(open.map((t) => t.item_id));
@@ -1222,11 +1234,14 @@ async function loadMine() {
     <h3 class="s-h">Em andamento</h3>
     ${open.length ? `<div class="s-grid">${open.map((t) => { const st = stageOf(t), paid = t.buy_price * (1 + (fees[t.buy_source]?.buy_friction ?? 0)); return `<div class="s-card"${st === 2 ? ' style="border-color:var(--up)"' : ""}>
       <div class="s-row">${pic(t.market_hash_name)}<div><b style="display:block;line-height:1.3">${esc(t.market_hash_name)}</b>
-        <small style="color:${st === 2 ? "var(--up)" : "var(--mute)"};font-weight:600">${st === 0 ? "Esperando chegar no inventário" : st === 1 ? `Na trava · ${unlockIn(t.tradable_after)}` : "Pronta para vender"}</small><br><small class="muted">Pagou ${brl(paid)}${t.predicted_profit ? ` · lucro previsto ${brl(t.predicted_profit)}` : ""}</small></div></div>
+        <small style="color:${st === 2 ? "var(--up)" : "var(--mute)"};font-weight:600">${st === 0 ? "Esperando chegar no inventário" : st === 1 ? (offsite(t) ? `Guardada na ${esc(t.buy_market ?? "loja")} (fora da Steam) · ${unlockIn(lockAt(t))}` : `Na trava · ${unlockIn(lockAt(t))}`) : offsite(t) ? `Liberou na ${esc(t.buy_market ?? "loja")}` : "Pronta para vender"}</small><br><small class="muted">Pagou ${brl(paid)}${t.predicted_profit ? ` · lucro previsto ${brl(t.predicted_profit)}` : ""}</small></div></div>
       ${track(st)}
       ${t.needs_review ? `<form class="s-row" data-fixbuy="${t.id}" style="flex-wrap:wrap"><label for="pb${t.id}" style="font-size:14px">Confira: paguei</label><input id="pb${t.id}" name="p" class="s-in" type="number" step="0.01" min="0" value="${t.buy_price}"><button class="s-go2" style="min-height:44px">Certo</button></form>` : ""}
       ${st === 2 && listed[t.id] ? `<small style="color:var(--up);font-weight:600">Anunciado sozinho na CSFloat por US$ ${(listed[t.id].price_cents / 100).toFixed(2)} (mínimo US$ ${(listed[t.id].floor_cents / 100).toFixed(2)}). Avisamos quando vender.</small>`
-        : st === 2 ? `<button type="button" class="s-go" data-sellgo="${t.id}">Vender agora</button>` : st === 1 ? `<small class="muted">Pode usar no jogo. Avisamos no Telegram quando liberar.</small>` : `<small class="muted">Aceite a troca na Steam. Assim que a skin aparecer no inventário, ela entra na trava de 7 dias.</small>`}</div>`; }).join("")}</div>`
+        : st === 2 ? `${offsite(t) ? `<small class="muted">A proteção acabou: retire para a sua Steam ou venda direto na ${esc(t.buy_market ?? "loja")}.</small>` : ""}<button type="button" class="s-go" data-sellgo="${t.id}">Vender agora</button>`
+        : st === 1 && offsite(t) ? `<small class="muted">Se ela ainda está guardada no site, a data vem de lá (normalmente 8 dias). Se já chegou na Steam, ela aparece aqui sozinha.</small>
+          <form class="s-row" data-hold="${t.id}" style="flex-wrap:wrap"><label for="hd${t.id}" style="font-size:14px">Libera no site em</label><input id="hd${t.id}" name="d" class="s-in" type="date" value="${new Date(lockAt(t)).toISOString().slice(0, 10)}" style="max-width:170px"><button class="s-go2" style="min-height:44px">Salvar data</button></form>`
+        : st === 1 ? `<small class="muted">Pode usar no jogo. Avisamos no Telegram quando liberar.</small>` : `<small class="muted">Aceite a troca na Steam. Assim que a skin aparecer no inventário, ela entra na trava de 7 dias.</small>`}</div>`; }).join("")}</div>`
     : `<div class="s-card"><span class="muted">Nenhuma compra em andamento. As sugestões estão em <button type="button" class="btn" data-tabgo="hoje">Hoje</button></span></div>`}
     ${sold.length ? `<h3 class="s-h">Vendidas</h3><div class="s-card">${sold.map((x) => `<div class="s-ln"><span>${esc(x.market_hash_name)}</span><b style="color:${(x.realized_profit ?? 0) >= 0 ? "var(--up)" : "var(--down)"}">${brl(x.realized_profit)}</b></div>`).join("")}<small class="muted">Lucro real, já sem as taxas dos sites.</small></div>` : ""}
     ${loose.length ? `<h3 class="s-h">Outras skins no inventário</h3><div class="s-card">${loose.map((h) => `<div class="s-ln"><span>${esc(h.market_hash_name)}${h.qty > 1 ? ` · ${h.qty} un.` : ""}${h.locked_until && new Date(h.locked_until) > Date.now() ? ` <small class="muted">🔒 ${unlockIn(h.locked_until)}</small>` : ""}</span><span>${brl(h.value_now)}</span></div>`).join("")}<button type="button" class="btn" data-tabgo="port" style="align-self:flex-start">Ver carteira completa</button></div>` : ""}`;
@@ -1237,7 +1252,15 @@ $("mineBox").addEventListener("click", (e) => {
   SELL_ID = b.dataset.sellgo; go("sell");
 });
 $("mineBox").addEventListener("submit", async (e) => {
-  e.preventDefault(); const f = e.target; if (!f.dataset.fixbuy) return;
+  e.preventDefault(); const f = e.target;
+  if (f.dataset.hold) {
+    const d = f.d.value ? new Date(`${f.d.value}T12:00:00`) : null;
+    if (!d || isNaN(d)) return;
+    const { error } = await sb.from("trades").update({ hold_until: d.toISOString(), hold_notified: false }).eq("id", f.dataset.hold).eq("owner", getOwner());
+    if (error) f.insertAdjacentHTML("beforeend", `<span class="err">${esc(error.message)}</span>`); else loadMine();
+    return;
+  }
+  if (!f.dataset.fixbuy) return;
   const { error } = await sb.from("trades").update({ buy_price: +f.p.value || 0, needs_review: false }).eq("id", f.dataset.fixbuy).eq("owner", getOwner());
   if (error) f.insertAdjacentHTML("beforeend", `<span class="err">${esc(error.message)}</span>`); else loadMine();
 });
@@ -1248,26 +1271,27 @@ async function loadSell() {
   if (!getOwner() || !SELL_ID) { box.innerHTML = back + `<div class="s-card">Escolha uma skin em Minhas skins.</div>`; return; }
   const [{ data: t }, fees] = await Promise.all([sb.from("v_trades").select("*").eq("owner", getOwner()).eq("id", SELL_ID).maybeSingle(), getFees()]);
   if (!t) { box.innerHTML = back + `<div class="s-card">Essa operação não foi encontrada.</div>`; return; }
+  Object.assign(t, (await withHolds([t]))[0]);
   const { data: prices } = await sb.rpc("item_prices", { p_item_ids: [t.item_id] });
   const paid = t.buy_price * (1 + (fees[t.buy_source]?.buy_friction ?? 0));
   const opts = (prices ?? []).map((p) => {
     const f = fees[p.source]; if (!f?.can_sell) return null;
     const ask = p.source === 3 ? (p.median_7d ?? p.price_median) : p.price_min ? Math.floor(p.price_min * 0.98 * 100) / 100 : null;
     if (!ask) return null;
-    return { src: p.source, label: f.label, ask, recv: ask * (1 - f.sell_fee) * (1 - f.withdraw_fee), cash: f.cash_out !== false, ok: sellMarked(f.label) };
+    return { src: p.source, label: f.label, ask, recv: ask * (1 - f.sell_fee) * (1 - f.withdraw_fee), cash: f.cash_out !== false, ok: sellMarked(f.label), payout: f.payout, delay: f.payout_delay_days || 0 };
   }).filter(Boolean).sort((a, b) => (b.ok && b.cash) - (a.ok && a.cash) || b.recv - a.recv);
   const best = opts[0];
   if (!best) { box.innerHTML = back + `<div class="s-card"><b>Sem preço de venda agora.</b><span class="muted">Os preços desta skin não chegaram na última coleta. Tente de novo em alguns minutos.</span></div>`; return; }
   const url = marketUrl(best.label, t.market_hash_name), profit = best.recv - paid;
   box.innerHTML = `${back}
-    <div class="s-row">${pic(t.market_hash_name)}<div><h2 class="s-h" style="font-size:28px">${esc(t.market_hash_name)}</h2>${stageOf(t) === 2 ? `<small style="color:var(--up);font-weight:600">Trava liberada · pronta para vender</small>` : `<small style="color:var(--warn);font-weight:600">${stageOf(t) === 1 ? `Ainda na trava (${unlockIn(t.tradable_after)}): dá para anunciar só quando liberar` : "Ainda não apareceu no seu inventário"}</small>`}</div></div>
+    <div class="s-row">${pic(t.market_hash_name)}<div><h2 class="s-h" style="font-size:28px">${esc(t.market_hash_name)}</h2>${stageOf(t) === 2 ? `<small style="color:var(--up);font-weight:600">Trava liberada · pronta para vender</small>` : `<small style="color:var(--warn);font-weight:600">${stageOf(t) === 1 ? (offsite(t) ? `Guardada na ${esc(t.buy_market ?? "loja")} (${unlockIn(lockAt(t))}): dá para vender quando liberar` : `Ainda na trava (${unlockIn(lockAt(t))}): dá para anunciar só quando liberar`) : "Ainda não apareceu no seu inventário"}</small>`}</div></div>
     <div class="s-grid">
     <div class="s-card" style="text-align:center"><small class="muted">Anuncie na ${esc(best.label)} por</small><div class="s-big" style="font-size:46px">${brl(best.ask)}</div>
       <button type="button" class="s-go2" id="copyAsk" style="align-self:center;min-height:44px">Copiar preço</button>
       <div>Você recebe <b>${brl(best.recv)}</b> · pagou ${brl(paid)} · lucro <b style="color:${profit >= 0 ? "var(--up)" : "var(--down)"}">${brl(profit)}</b></div>
       <small class="muted">${best.src === 3 ? "Preço médio de venda dos últimos 7 dias." : "Um pouco abaixo do anúncio mais barato, para vender rápido."}</small></div>
     <div class="s-card"><h3 class="s-h">Onde vender</h3>
-      ${opts.slice(0, 5).map((x, i) => `<div class="s-box s-ln" style="${i === 0 ? "border:1px solid var(--up)" : ""}"><span><b>${esc(x.label)}</b><br><small style="color:${!x.cash ? "var(--warn)" : x.ok ? "var(--mute)" : "var(--warn)"}">${!x.cash ? (x.label === "Steam" ? "Vira saldo Steam, não sai em dinheiro" : "Vira saldo no site, não sai em dinheiro") : x.ok ? "Você consegue sacar" : "Você não marcou como site onde saca"}</small></span><b>${brl(x.recv)}</b></div>`).join("")}
+      ${opts.slice(0, 5).map((x, i) => `<div class="s-box s-ln" style="${i === 0 ? "border:1px solid var(--up)" : ""}"><span><b>${esc(x.label)}</b><br><small style="color:${!x.cash ? "var(--warn)" : x.ok ? "var(--mute)" : "var(--warn)"}">${!x.cash ? (x.label === "Steam" ? "Vira saldo Steam, não sai em dinheiro" : "Vira saldo no site, não sai em dinheiro") : x.ok ? "Você consegue sacar" : "Você não marcou como site onde saca"}${x.cash && x.payout ? `<br><small class="muted">Saque: ${esc(x.payout)}${x.delay ? ` · dinheiro liberado ~${x.delay} dias depois da venda` : ""}</small>` : ""}</small></span><b>${brl(x.recv)}</b></div>`).join("")}
       <small class="muted">Valores já sem as taxas de cada site.</small></div>
     </div>
     <div class="s-card"><h3 class="s-h">Como fazer</h3>
