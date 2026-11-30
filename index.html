@@ -1093,9 +1093,11 @@ let SETUP_SEL = new Set();
 async function loadSetup() {
   const box = $("setupBox");
   SETUP_SEL = new Set(SELL_OK);
-  const [{ data: src }, syncR] = await Promise.all([
+  const [{ data: src }, syncR, autoR] = await Promise.all([
     sb.from("sources").select("label,note").in("label", SELL_SITES),
-    getOwner() ? sb.from("inventory_sync").select("last_ok,last_error,retry_after,items").eq("owner", getOwner()).maybeSingle() : Promise.resolve({ data: null })]);
+    getOwner() ? sb.from("inventory_sync").select("last_ok,last_error,retry_after,items").eq("owner", getOwner()).maybeSingle() : Promise.resolve({ data: null }),
+    getOwner() ? sb.rpc("get_csfloat_auto") : Promise.resolve({ data: null })]);
+  const auto = autoR.data?.mine ? autoR.data : null;
   const note = Object.fromEntries((src ?? []).map((x) => [x.label, x.note]));
   const opt = (m) => { const on = SETUP_SEL.has(m); return `<button type="button" class="s-opt${on ? " on" : ""}" data-site="${esc(m)}" aria-pressed="${on}"><i>${on ? "✓" : ""}</i><span><b>${esc(m)}</b>${note[m] ? `<small>${esc(note[m])}</small>` : ""}</span></button>`; };
   let n = 0;
@@ -1109,6 +1111,10 @@ async function loadSetup() {
       <div class="s-chips">${[50, 100, 250, 500].map((v) => `<button type="button" data-preset="${v}">${brl(v)}</button>`).join("")}</div>
       <div class="s-row"><label for="setBudget">R$</label><input id="setBudget" class="s-in" type="number" min="0" step="1" value="${BUDGET || ""}" placeholder="200"></div>
       <small class="muted">Comece com um valor que não faria falta: os preços podem cair durante a trava de 7 dias.</small></div>
+    ${auto ? `<div class="s-card"><h3 class="s-h">${++n}. Vender sozinho na CSFloat</h3>
+      <span class="muted">Quando a trava de uma compra acabar, anunciamos na CSFloat um centavo abaixo do mais barato e baixamos o preço se alguém passar na frente, sem nunca ficar abaixo do que você pagou mais a margem mínima. Quando vender, avisamos no Telegram para você enviar a troca na Steam.</span>
+      <button type="button" class="s-opt${auto.on ? " on" : ""}" id="setAuto" aria-pressed="${auto.on}"><i>${auto.on ? "✓" : ""}</i><span><b>Anunciar e ajustar o preço sozinho</b><small>Precisa da chave da CSFloat cadastrada no sistema.</small></span></button>
+      <div class="s-row"><label for="setMargin">Lucro mínimo</label><input id="setMargin" class="s-in" type="number" min="0" max="50" step="1" value="${Math.round((auto.margin ?? 0.03) * 100)}" style="max-width:90px"> %</div></div>` : ""}
     <div id="setMsg" role="status" style="color:var(--warn)"></div>
     <button type="button" class="s-go" id="setSave">${SETUP_DONE ? "Salvar" : "Pronto, ver o plano de hoje"}</button>`;
 }
@@ -1119,6 +1125,8 @@ $("setupBox").addEventListener("click", async (e) => {
     const on = SETUP_SEL.has(m); site.classList.toggle("on", on); site.setAttribute("aria-pressed", on); site.querySelector("i").textContent = on ? "✓" : ""; return;
   }
   if (pre) { $("setBudget").value = pre.dataset.preset; return; }
+  const au = e.target.closest("#setAuto");
+  if (au) { const on = au.getAttribute("aria-pressed") !== "true"; au.classList.toggle("on", on); au.setAttribute("aria-pressed", on); au.querySelector("i").textContent = on ? "✓" : ""; return; }
   if (e.target.id === "setCheck") {
     const b = e.target; b.disabled = true; b.textContent = "Lendo…";
     const { data } = await sb.functions.invoke("sync-inventories", { body: {}, headers: { "x-session": SESSION?.token ?? "" } });
@@ -1132,6 +1140,11 @@ $("setupBox").addEventListener("click", async (e) => {
     SELL_OK = SELL_SITES.filter((m) => SETUP_SEL.has(m));
     BUDGET = Math.max(0, Math.round(+$("setBudget").value || 0)); SETUP_DONE = true;
     saveLocal("cs2sell", SELL_OK); saveLocal("cs2budget", String(BUDGET)); saveLocal("cs2setup", "1");
+    if ($("setAuto")) {
+      const { error } = await sb.rpc("set_csfloat_auto", { p_on: $("setAuto").getAttribute("aria-pressed") === "true",
+        p_margin: Math.min(50, Math.max(0, +$("setMargin").value || 0)) / 100 });
+      if (error) { $("setMsg").textContent = "Não deu para salvar a venda automática. Tente de novo."; return; }
+    }
     go("hoje");
   }
 });
@@ -1192,12 +1205,14 @@ async function loadMine() {
   const box = $("mineBox");
   if (!getOwner()) { box.innerHTML = `<div class="s-card"><h2 class="s-h">Minhas skins</h2><span class="muted">Nenhum item.</span></div>`; return; }
   const o = getOwner();
-  const [openR, soldR, portR, syncR, fees] = await Promise.all([
+  const [openR, soldR, portR, syncR, fees, listedR] = await Promise.all([
     sb.from("v_trades").select("*").eq("owner", o).is("sold_at", null).order("bought_at", { ascending: false }),
     sb.from("v_trades").select("id,market_hash_name,sold_at,realized_profit").eq("owner", o).not("sold_at", "is", null).order("sold_at", { ascending: false }).limit(10),
     sb.from("v_portfolio").select("item_id,market_hash_name,qty,value_now,pnl,locked_until,locked_qty").eq("owner", o).order("value_now", { ascending: false, nullsFirst: false }),
-    sb.from("inventory_sync").select("last_ok,last_error,retry_after").eq("owner", o).maybeSingle(), getFees()]);
+    sb.from("inventory_sync").select("last_ok,last_error,retry_after").eq("owner", o).maybeSingle(), getFees(),
+    sb.from("csfloat_own").select("trade_id,price_cents,floor_cents,state").eq("state", "listed")]);
   const open = openR.data ?? [], sold = soldR.data ?? [], port = portR.data ?? [];
+  const listed = Object.fromEntries((listedR.data ?? []).map((l) => [l.trade_id, l]));
   const val = port.reduce((t, h) => t + (h.value_now ?? 0), 0), gain = sold.reduce((t, x) => t + (x.realized_profit ?? 0), 0);
   const openIds = new Set(open.map((t) => t.item_id));
   const loose = port.filter((h) => !openIds.has(h.item_id)).slice(0, 8);
@@ -1210,7 +1225,8 @@ async function loadMine() {
         <small style="color:${st === 2 ? "var(--up)" : "var(--mute)"};font-weight:600">${st === 0 ? "Esperando chegar no inventário" : st === 1 ? `Na trava · ${unlockIn(t.tradable_after)}` : "Pronta para vender"}</small><br><small class="muted">Pagou ${brl(paid)}${t.predicted_profit ? ` · lucro previsto ${brl(t.predicted_profit)}` : ""}</small></div></div>
       ${track(st)}
       ${t.needs_review ? `<form class="s-row" data-fixbuy="${t.id}" style="flex-wrap:wrap"><label for="pb${t.id}" style="font-size:14px">Confira: paguei</label><input id="pb${t.id}" name="p" class="s-in" type="number" step="0.01" min="0" value="${t.buy_price}"><button class="s-go2" style="min-height:44px">Certo</button></form>` : ""}
-      ${st === 2 ? `<button type="button" class="s-go" data-sellgo="${t.id}">Vender agora</button>` : st === 1 ? `<small class="muted">Pode usar no jogo. Avisamos no Telegram quando liberar.</small>` : `<small class="muted">Aceite a troca na Steam. Assim que a skin aparecer no inventário, ela entra na trava de 7 dias.</small>`}</div>`; }).join("")}</div>`
+      ${st === 2 && listed[t.id] ? `<small style="color:var(--up);font-weight:600">Anunciado sozinho na CSFloat por US$ ${(listed[t.id].price_cents / 100).toFixed(2)} (mínimo US$ ${(listed[t.id].floor_cents / 100).toFixed(2)}). Avisamos quando vender.</small>`
+        : st === 2 ? `<button type="button" class="s-go" data-sellgo="${t.id}">Vender agora</button>` : st === 1 ? `<small class="muted">Pode usar no jogo. Avisamos no Telegram quando liberar.</small>` : `<small class="muted">Aceite a troca na Steam. Assim que a skin aparecer no inventário, ela entra na trava de 7 dias.</small>`}</div>`; }).join("")}</div>`
     : `<div class="s-card"><span class="muted">Nenhuma compra em andamento. As sugestões estão em <button type="button" class="btn" data-tabgo="hoje">Hoje</button></span></div>`}
     ${sold.length ? `<h3 class="s-h">Vendidas</h3><div class="s-card">${sold.map((x) => `<div class="s-ln"><span>${esc(x.market_hash_name)}</span><b style="color:${(x.realized_profit ?? 0) >= 0 ? "var(--up)" : "var(--down)"}">${brl(x.realized_profit)}</b></div>`).join("")}<small class="muted">Lucro real, já sem as taxas dos sites.</small></div>` : ""}
     ${loose.length ? `<h3 class="s-h">Outras skins no inventário</h3><div class="s-card">${loose.map((h) => `<div class="s-ln"><span>${esc(h.market_hash_name)}${h.qty > 1 ? ` · ${h.qty} un.` : ""}${h.locked_until && new Date(h.locked_until) > Date.now() ? ` <small class="muted">🔒 ${unlockIn(h.locked_until)}</small>` : ""}</span><span>${brl(h.value_now)}</span></div>`).join("")}<button type="button" class="btn" data-tabgo="port" style="align-self:flex-start">Ver carteira completa</button></div>` : ""}`;
