@@ -95,15 +95,17 @@
     const count = opts.count > 0 ? Math.floor(opts.count) : Infinity;
     const maxShare = opts.maxShare ?? (Number.isFinite(count) ? Math.min(0.6, 1.8 / count) : 0.6);
     const list = (picks ?? []).filter((p) => p && p.best_price > 0 && p.best_price <= budget).slice().sort((a, b) => b.score - a.score);
-    const lines = [], used = new Set(), weapons = new Set();
+    const lines = [], used = new Set(), weapons = new Set(), skins = new Set();
+    // same skin in another wear / StatTrak counts as the same skin (never twice in one inventory)
+    const base = (p) => String(p.market_hash_name ?? p.item_id).replace(/^(StatTrak™ |Souvenir )/, "").replace(/ \([^)]*\)$/, "");
     let left = budget;
     const cap = list.length > 1 ? budget * maxShare : budget;
     for (const pass of [0, 1]) {
       for (const p of list) {
         if (lines.length >= count) break;
-        if (used.has(p.item_id) || p.best_price > left || p.best_price > cap) continue;
+        if (used.has(p.item_id) || skins.has(base(p)) || p.best_price > left || p.best_price > cap) continue;
         if (pass === 0 && p.weapon && weapons.has(p.weapon)) continue;
-        lines.push(p); used.add(p.item_id); if (p.weapon) weapons.add(p.weapon);
+        lines.push(p); used.add(p.item_id); skins.add(base(p)); if (p.weapon) weapons.add(p.weapon);
         left = Math.round((left - p.best_price) * 100) / 100;
       }
     }
