@@ -50,6 +50,16 @@ table.sortable th.asc::after{content:" ▲";color:var(--acc)}table.sortable th.d
 .rrow.dim{opacity:.6}
 .liq{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.liq::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute)}
 .s-wrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.inv-wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.inv-ctl{gap:8px;padding:12px 16px}.inv-row{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:10px}.inv-row>small{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.inv-sum{display:flex;gap:10px;flex-wrap:wrap}.inv-sum span{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;display:flex;flex-direction:column;min-width:110px}.inv-sum small{color:var(--mute);font-size:12px}.inv-sum b{font-size:18px}
+.inv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:10px}
+.inv-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.inv-top{position:relative;background:var(--bg);border-radius:10px;display:flex;justify-content:center;padding:6px}.inv-top img,.inv-top .s-ph{width:120px;height:90px;object-fit:contain}
+.inv-score{position:absolute;top:6px;right:6px;border-radius:99px;padding:2px 9px;font-size:13px;font-weight:800}.inv-score.ok{background:color-mix(in srgb,var(--up) 22%,transparent);color:var(--up)}.inv-score.at{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}.inv-score.no{background:color-mix(in srgb,var(--down) 22%,transparent);color:var(--down)}
+.inv-name{font-size:14px;line-height:1.25;min-height:2.5em}.inv-price{display:flex;align-items:baseline;justify-content:space-between;gap:6px}.inv-price b{font-size:18px}.inv-price small{color:var(--mute);font-size:12px;text-align:right}
+.inv-tags{display:flex;flex-wrap:wrap;gap:4px;min-height:22px}.inv-tags span{font-size:11px;border-radius:6px;padding:2px 6px;background:var(--bg);color:var(--mute)}.inv-tags span.w{color:var(--warn)}
+.inv-go{margin-top:auto;text-align:center;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:13px;color:inherit;text-decoration:none}.inv-go:hover{border-color:var(--acc);color:var(--acc)}
 .s-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
 .s-h{font:700 24px/1.1 "Barlow Condensed",Inter,sans-serif;margin:0}
 .s-big{font:700 30px/1 "Barlow Condensed",Inter,sans-serif}
@@ -165,7 +175,8 @@ button.btn.sm{min-height:32px;min-width:32px;padding:4px 8px;font-size:15px}butt
 <nav id="tabs" aria-label="Seções">
   <div class="nav-h"><b>Menu</b><button type="button" class="btn" id="navClose" aria-label="Fechar menu">✕</button></div>
   <small>Início</small>
-  <button data-tab="hoje"><i>🏠</i>Hoje</button>
+  <button data-tab="hoje"><i>💰</i>Revender</button>
+  <button data-tab="inv"><i>🎒</i>Criar inventário</button>
   <small>Mercado</small>
   <button data-tab="market" class="on"><i>📈</i>Mercado</button>
   <button data-tab="hist" class="adv"><i>📊</i>Tendências</button>
@@ -183,6 +194,7 @@ button.btn.sm{min-height:32px;min-width:32px;padding:4px 8px;font-size:15px}butt
 </nav>
 <main>
   <section data-panel="hoje" hidden><div class="s-wrap" id="hojeBox"><div class="card empty">Carregando…</div></div></section>
+  <section data-panel="inv" hidden><div class="inv-wrap" id="invBox"><div class="card empty">Carregando…</div></div></section>
   <section data-panel="mine" hidden><div class="s-wrap" id="mineBox"><div class="card empty">Carregando…</div></div></section>
   <section data-panel="sell" hidden><div class="s-wrap" id="sellBox"><div class="card empty">Carregando…</div></div></section>
   <section data-panel="setup" hidden><div class="s-wrap" id="setupBox"><div class="card empty">Carregando…</div></div></section>
@@ -1101,8 +1113,7 @@ const oKey = (o) => `${o.item_id}-${o.buy_source}-${o.sell_source}`;
 const pic = (name, big) => { const u = imgUrl(name, big ? "256fx256f" : "96fx96f"); return u ? `<img src="${esc(u)}" alt="" loading="lazy"${big ? ' style="width:220px;height:165px"' : ""}>` : `<span class="s-ph"${big ? ' style="width:220px;height:165px"' : ""}></span>`; };
 const ago = (h) => h == null ? "" : h < 1 ? `há ${Math.max(1, Math.round(h * 60))} min` : `há ${Math.round(h)} h`;
 
-// Objetivo do Hoje: "flip" = comprar para revender com lucro · "keep" = montar inventário para ter (042)
-let GOAL = (() => { try { return localStorage.getItem("cs2goal") === "keep" ? "keep" : "flip"; } catch { return "flip"; } })();
+// "Criar inventário" (aba inv): comprar para ter, não para revender (042). Nota = momento de compra; revenda quase não conta.
 const KINDS = [["rifle", "Rifles"], ["sniper", "Snipers"], ["pistol", "Pistolas"], ["smg", "Submetralhadoras"], ["heavy", "Pesadas"], ["knife", "Facas"], ["gloves", "Luvas"], ["agent", "Agentes"]];
 const KIND_WEAPONS = { rifle: ["AK-47", "M4A4", "M4A1-S", "FAMAS", "Galil AR", "AUG", "SG 553"], sniper: ["AWP", "SSG 08", "SCAR-20", "G3SG1"],
   pistol: ["Glock-18", "USP-S", "P2000", "P250", "Five-SeveN", "Tec-9", "CZ75-Auto", "Desert Eagle", "Dual Berettas", "R8 Revolver"],
@@ -1111,43 +1122,55 @@ const KIND_WEAPONS = { rifle: ["AK-47", "M4A4", "M4A1-S", "FAMAS", "Galil AR", "
   gloves: ["Sport Gloves", "Specialist Gloves", "Driver Gloves", "Moto Gloves", "Hand Wraps", "Hydra Gloves", "Bloodhound Gloves", "Broken Fang Gloves"], agent: [] };
 let KEEP = (() => { try { const v = JSON.parse(localStorage.getItem("cs2keep")); return { budget: +v?.budget || 0, count: [3, 5, 8, 12].includes(+v?.count) ? +v.count : 5, kinds: Array.isArray(v?.kinds) ? v.kinds : [], weapons: Array.isArray(v?.weapons) ? v.weapons : [] }; } catch { return { budget: 0, count: 5, kinds: [], weapons: [] }; } })();
 const saveKeep = () => saveLocal("cs2keep", JSON.stringify(KEEP));
-const goalSwitch = () => `<div class="s-chips" role="group" aria-label="Objetivo"><small class="muted">Objetivo:</small>
-  <button type="button" data-goal="flip" class="${GOAL === "flip" ? "on" : ""}" aria-pressed="${GOAL === "flip"}">Revender com lucro</button>
-  <button type="button" data-goal="keep" class="${GOAL === "keep" ? "on" : ""}" aria-pressed="${GOAL === "keep"}">Montar inventário</button></div>`;
-
-async function loadKeep(box) {
-  const budget = KEEP.budget || BUDGET || 0;
+async function loadKeep() {
+  const box = $("invBox");
+  const budget = KEEP.budget || 0;
   const weaps = KEEP.kinds.flatMap((k) => KIND_WEAPONS[k] ?? []);
-  const form = `<div class="s-card"><h3 class="s-h">Montar inventário</h3>
-    <span class="muted">Para ter, não para revender: mostramos as skins com o melhor momento de compra agora, olhando preço no ano, desconto entre os sites, tendência, o que o sistema aprendeu e popularidade. Velocidade de revenda quase não conta.</span>
-    <form class="s-row" data-keep style="flex-wrap:wrap"><label for="kb">Quanto investir R$</label><input id="kb" name="v" class="s-in" type="number" min="1" step="1" value="${budget || ""}" placeholder="300" required style="max-width:160px"><button class="s-go" style="min-height:44px">Montar</button></form>
-    <div class="s-chips" role="group" aria-label="Quantas skins"><small class="muted">Quantas skins:</small>${[3, 5, 8, 12].map((n) => `<button type="button" data-count="${n}" class="${KEEP.count === n ? "on" : ""}" aria-pressed="${KEEP.count === n}">${n}</button>`).join("")}</div>
-    <div class="s-chips" role="group" aria-label="Tipos de arma"><small class="muted">Tipos:</small>${KINDS.map(([k, l]) => `<button type="button" data-kind="${k}" class="${KEEP.kinds.includes(k) ? "on" : ""}" aria-pressed="${KEEP.kinds.includes(k)}">${l}</button>`).join("")}<small class="muted">${KEEP.kinds.length ? "" : "(nenhum = todos)"}</small></div>
-    ${weaps.length ? `<div class="s-chips" role="group" aria-label="Armas"><small class="muted">Armas:</small>${weaps.map((w) => `<button type="button" data-weap="${esc(w)}" class="${KEEP.weapons.includes(w) ? "on" : ""}" aria-pressed="${KEEP.weapons.includes(w)}">${esc(w)}</button>`).join("")}<small class="muted">${KEEP.weapons.length ? "" : "(nenhuma = todas)"}</small></div>` : ""}</div>`;
-  const head = `<div class="s-row" style="justify-content:space-between;flex-wrap:wrap"><h2 class="s-h" style="font-size:32px">${getOwner() ? `Olá, ${esc(getOwner())}` : "Hoje"}</h2>${goalSwitch()}</div>`;
+  const chips = (label, items, sel, attr) => `<div class="inv-row"><small>${label}</small><div class="s-chips">${items.map(([v, l]) => `<button type="button" ${attr}="${esc(v)}" class="${sel.includes(v) ? "on" : ""}" aria-pressed="${sel.includes(v)}">${esc(l)}</button>`).join("")}</div></div>`;
+  const form = `<div class="s-card inv-ctl">
+    <form class="inv-row" data-keep><small>Valor</small><div class="s-row" style="gap:8px"><input id="kb" name="v" class="s-in" type="number" min="1" step="1" value="${budget || ""}" placeholder="R$ 300" required aria-label="Quanto investir em reais" style="max-width:150px"><button class="s-go" style="min-height:44px">Montar</button></div></form>
+    ${chips("Skins", [3, 5, 8, 12].map((n) => [String(n), String(n)]), [String(KEEP.count)], "data-count")}
+    ${chips("Tipos", KINDS, KEEP.kinds, "data-kind")}
+    ${weaps.length ? chips("Armas", weaps.map((w) => [w, w]), KEEP.weapons, "data-weap") : ""}</div>`;
+  const head = `<h2 class="s-h" style="font-size:28px;margin:0">Criar inventário</h2>`;
   if (!budget) { box.innerHTML = head + form; return; }
   box.innerHTML = head + form + `<div class="card empty">Montando…</div>`;
-  // each skin at least budget / (count × 2.5), so the money goes into a few real skins instead of dozens of cheap ones
   const pMin = Math.round((budget / (KEEP.count * 2.5)) * 100) / 100;
   const { data, error } = await sb.rpc("collector_picks", { p_max: budget, p_kinds: KEEP.kinds, p_weapons: KEEP.weapons.filter((w) => weaps.includes(w)), p_limit: 200, p_min: pMin });
   if (error) { box.innerHTML = head + form + `<div class="card empty err">${esc(error.message)}</div>`; return; }
   const inv = CS2Plan.buildInventory(data ?? [], budget, { count: KEEP.count }), inSet = new Set(inv.lines.map((l) => l.item_id));
   const others = (data ?? []).filter((p) => !inSet.has(p.item_id)).slice(0, 8);
-  const card = (p) => { const u = marketUrl(p.best_market, p.market_hash_name); return `<div class="s-card">
-      <div class="s-row">${pic(p.market_hash_name)}<div><b style="display:block;line-height:1.3">${esc(p.market_hash_name)}</b><span class="s-sem ${p.score >= 70 ? "ok" : p.score >= 55 ? "at" : "no"}" style="margin-top:6px">● nota ${Math.round(p.score)}</span></div></div>
-      <div class="s-two"><div class="s-box"><small>Mais barato na ${esc(p.best_market)}</small><b>${brl(p.best_price)}</b></div><div class="s-box"><small>Média dos sites</small><b>${brl(p.median_price)}</b></div></div>
-      ${p.reasons?.length ? `<small class="muted">${esc(p.reasons.join(" · "))}</small>` : ""}
-      ${u ? `<a class="s-go2" href="${esc(u)}" target="_blank" rel="noopener" style="min-height:44px;display:inline-flex;align-items:center;justify-content:center">Abrir na ${esc(p.best_market)}</a>` : ""}</div>`; };
-  box.innerHTML = head + form + (inv.lines.length ? `<div class="s-card"><div class="s-row" style="justify-content:space-between;flex-wrap:wrap"><h3 class="s-h">Seu inventário sugerido</h3><span><b>${brl(inv.spent)}</b> <span class="muted">de ${brl(budget)}${inv.left >= 1 ? ` · sobram ${brl(inv.left)}` : ""}</span></span></div>
-      <small class="muted">Até ${KEEP.count} skins, de pelo menos ${brl(pMin)} cada; uma por arma primeiro, para variar. Comprar é com você, no site indicado.</small></div>
-      <div class="s-grid">${inv.lines.map(card).join("")}</div>`
-    : `<div class="card empty">${(data ?? []).length ? "Nada cabe nesse valor com esses filtros." : "Nenhuma skin com esses filtros cabe nesse valor. Tente aumentar o valor ou marcar mais tipos."}</div>`)
-    + (others.length ? `<h3 class="s-h">Outras boas opções</h3><div class="s-grid">${others.map(card).join("")}</div>` : "");
+  const card = (p) => {
+    const u = marketUrl(p.best_market, p.market_hash_name), off = p.median_price > 0 ? Math.round((1 - p.best_price / p.median_price) * 100) : 0;
+    const tags = (p.reasons ?? []).filter((r) => !/caindo|caro/.test(r)).slice(0, 2), warn = (p.reasons ?? []).find((r) => /caindo|caro/.test(r));
+    return `<div class="inv-card">
+      <div class="inv-top">${pic(p.market_hash_name)}<span class="inv-score ${p.score >= 75 ? "ok" : p.score >= 60 ? "at" : "no"}" title="Nota do momento de compra">${Math.round(p.score)}</span></div>
+      <b class="inv-name">${esc(p.market_hash_name)}</b>
+      <div class="inv-price"><b>${brl(p.best_price)}</b><small>${esc(p.best_market)}${off >= 2 ? ` · <span class="up">−${off}%</span>` : ""}</small></div>
+      <div class="inv-tags">${tags.map((t) => `<span>${esc(t)}</span>`).join("")}${warn ? `<span class="w">${esc(warn)}</span>` : ""}</div>
+      ${u ? `<a class="inv-go" href="${esc(u)}" target="_blank" rel="noopener">Abrir na ${esc(p.best_market)}</a>` : ""}</div>`;
+  };
+  box.innerHTML = head + form + (inv.lines.length
+    ? `<div class="inv-sum"><span><small>Sugerido</small><b>${inv.lines.length} skins</b></span><span><small>Total</small><b>${brl(inv.spent)}</b></span><span><small>Sobra</small><b>${brl(inv.left)}</b></span></div>
+       <div class="inv-grid">${inv.lines.map(card).join("")}</div>`
+    : `<div class="card empty">Nada cabe nesse valor. Aumente o valor ou marque mais tipos.</div>`)
+    + (others.length ? `<h3 class="s-h" style="margin:4px 0 0">Outras boas opções</h3><div class="inv-grid">${others.map(card).join("")}</div>` : "");
 }
+$("invBox").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-kind],[data-weap],[data-count]"); if (!b) return;
+  const tog = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
+  if (b.dataset.count) KEEP.count = +b.dataset.count;
+  if (b.dataset.kind) { KEEP.kinds = tog(KEEP.kinds, b.dataset.kind); const ok = new Set(KEEP.kinds.flatMap((k) => KIND_WEAPONS[k] ?? [])); KEEP.weapons = KEEP.weapons.filter((w) => ok.has(w)); }
+  if (b.dataset.weap) KEEP.weapons = tog(KEEP.weapons, b.dataset.weap);
+  saveKeep(); loadKeep();
+});
+$("invBox").addEventListener("submit", (e) => {
+  e.preventDefault(); if (!e.target.matches("[data-keep]")) return;
+  KEEP.budget = Math.max(0, Math.round(+e.target.v.value || 0)); saveKeep(); loadKeep();
+});
 
 async function loadHoje() {
   const box = $("hojeBox");
-  if (GOAL === "keep") return loadKeep(box);
   const [{ data: opps, error }, { data: acc }, mine] = await Promise.all([
     sb.from("opportunities").select("*").eq("verdict", "comprar").in("sell_market", sellLabels()).order("score", { ascending: false, nullsFirst: false }).limit(80),
     sb.from("v_route_accuracy").select("evaluated,hits"),
@@ -1176,13 +1199,12 @@ async function loadHoje() {
     : `<div class="s-card"><div class="s-row" style="justify-content:space-between;flex-wrap:wrap"><h3 class="s-h">Seu plano de hoje</h3><button type="button" class="btn" data-tabgo="setup">Mudar valor</button></div>
       <div class="s-two"><div class="s-box"><small>Livre para investir</small><b>${brl(free)}</b><small>de ${brl(BUDGET)}${inSkins ? ` · ${brl(inSkins)} já em skins` : ""}</small></div><div class="s-box"><small>Lucro esperado do plano</small><b style="color:var(--up)">${brl(plan.profit)}</b><small>usando ${brl(plan.spent)}</small></div></div>
       ${plan.lines.length ? plan.lines.map((l) => `<div class="s-ln" style="gap:10px"><span><b>${l.qty}×</b> ${esc(l.o.market_hash_name)} <small class="muted">na ${esc(l.o.buy_market)}</small></span><span style="display:flex;gap:8px;align-items:center;white-space:nowrap">${brl(l.cost)}<button type="button" class="btn" data-buy="${oKey(l.o)}">Como comprar</button></span></div>`).join("")
-        + `<small class="muted">No máximo 40% em uma skin só (20% nas marcadas "Atenção"), e nada nas marcadas "Evite".${plan.left >= 1 ? ` Sobram ${brl(plan.left)}.` : ""}</small>`
+        + `<small class="muted">Máx. 40% por skin · nada em "Evite"${plan.left >= 1 ? ` · sobram ${brl(plan.left)}` : ""}</small>`
         : `<span class="muted">${free < 1 ? "Todo o valor já está em skins. Quando vender, o plano volta." : isFinite(minCost) ? `Nenhuma sugestão cabe em ${brl(free)}. A mais barata hoje custa ${brl(minCost)}.` : "Sem sugestões nos sites marcados agora."}</span>`}</div>`;
   box.innerHTML = `
-    ${goalSwitch()}
     <div class="s-row" style="justify-content:space-between;flex-wrap:wrap">
-      <div><h2 class="s-h" style="font-size:32px">${getOwner() ? `Olá, ${esc(getOwner())}` : "Hoje"}</h2><div class="muted">${isFinite(fresh) ? `Preços conferidos ${ago(fresh)}` : ""} <button type="button" class="btn" data-tabgo="setup" style="margin-left:6px">⚙ Ajustes</button></div></div>
-      <div class="s-card" style="flex-direction:row;align-items:center;padding:12px 16px">${ev.e ? `<span class="s-big" style="color:var(--up)">${ev.h}/${ev.e}</span><span>indicações <b>deram lucro</b><br><small class="muted">medido 7 dias depois de cada uma</small></span>` : `<span class="muted" style="max-width:260px">O placar de acerto aparece a partir de dezembro, quando as primeiras indicações completarem 7 dias.</span>`}</div>
+      <div><h2 class="s-h" style="font-size:28px;margin:0">Revender</h2><div class="muted">${isFinite(fresh) ? `Preços de ${ago(fresh)}` : ""} <button type="button" class="btn" data-tabgo="setup" style="margin-left:6px">⚙ Ajustes</button></div></div>
+      <div class="s-card" style="flex-direction:row;align-items:center;padding:12px 16px">${ev.e ? `<span class="s-big" style="color:var(--up)">${ev.h}/${ev.e}</span><span>indicações <b>deram lucro</b></span>` : `<span class="muted">Placar de acerto: em breve</span>`}</div>
     </div>
     ${ready.length ? `<h3 class="s-h">Hora de vender</h3><div class="s-grid">${ready.map((t) => `<div class="s-card" style="border-color:var(--up)"><div class="s-row">${pic(t.market_hash_name)}<div><b>${esc(t.market_hash_name)}</b><div class="muted">A trava acabou · pagou ${brl(t.buy_price)}</div></div></div>
 <button type="button" class="s-go" data-sellgo="${t.id}">Vender agora</button></div>`).join("")}</div>` : ""}
@@ -1213,18 +1235,8 @@ $("hojeBox").addEventListener("click", (e) => {
   loadHoje();
 });
 
-$("hojeBox").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-goal],[data-kind],[data-weap],[data-count]"); if (!b) return;
-  if (b.dataset.count) { KEEP.count = +b.dataset.count; saveKeep(); return loadHoje(); }
-  if (b.dataset.goal) { GOAL = b.dataset.goal; saveLocal("cs2goal", GOAL); return loadHoje(); }
-  const tog = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-  if (b.dataset.kind) { KEEP.kinds = tog(KEEP.kinds, b.dataset.kind); const ok = new Set(KEEP.kinds.flatMap((k) => KIND_WEAPONS[k] ?? [])); KEEP.weapons = KEEP.weapons.filter((w) => ok.has(w)); }
-  if (b.dataset.weap) KEEP.weapons = tog(KEEP.weapons, b.dataset.weap);
-  saveKeep(); loadHoje();
-});
 $("hojeBox").addEventListener("submit", (e) => {
   e.preventDefault();
-  if (e.target.matches("[data-keep]")) { KEEP.budget = Math.max(0, Math.round(+e.target.v.value || 0)); saveKeep(); return loadHoje(); }
   if (!e.target.matches("[data-budget]")) return;
   BUDGET = Math.max(0, Math.round(+e.target.v.value || 0)); saveLocal("cs2budget", String(BUDGET)); loadHoje();
 });
@@ -1385,7 +1397,7 @@ async function loadMine() {
         : st === 1 && offsite(t) ? `<small class="muted">Se ela ainda está guardada no site, a data vem de lá (normalmente 8 dias). Se já chegou na Steam, ela aparece aqui sozinha.</small>
           <form class="s-row" data-hold="${t.id}" style="flex-wrap:wrap"><label for="hd${t.id}" style="font-size:14px">Libera no site em</label><input id="hd${t.id}" name="d" class="s-in" type="date" value="${new Date(lockAt(t)).toISOString().slice(0, 10)}" style="max-width:170px"><button class="s-go2" style="min-height:44px">Salvar data</button></form>`
         : st === 1 ? `<small class="muted">Pode usar no jogo. Avisamos no Telegram quando liberar.</small>` : `<small class="muted">Aceite a troca na Steam. Assim que a skin aparecer no inventário, ela entra na trava de 7 dias.</small>`}</div>`; }).join("")}</div>`
-    : `<div class="s-card"><span class="muted">Nenhuma compra em andamento. As sugestões estão em <button type="button" class="btn" data-tabgo="hoje">Hoje</button></span></div>`}
+    : `<div class="s-card"><span class="muted">Nenhuma compra em andamento. As sugestões estão em <button type="button" class="btn" data-tabgo="hoje">Revender</button></span></div>`}
     ${sold.length ? `<h3 class="s-h">Vendidas</h3><div class="s-card">${sold.map((x) => `<div class="s-ln"><span>${esc(x.market_hash_name)}</span><b style="color:${(x.realized_profit ?? 0) >= 0 ? "var(--up)" : "var(--down)"}">${brl(x.realized_profit)}</b></div>`).join("")}<small class="muted">Lucro real, já sem as taxas dos sites.</small></div>` : ""}
     ${loose.length ? `<h3 class="s-h">Outras skins no inventário</h3><div class="s-card">${loose.map((h) => `<div class="s-ln"><span>${esc(h.market_hash_name)}${h.qty > 1 ? ` · ${h.qty} un.` : ""}${h.locked_until && new Date(h.locked_until) > Date.now() ? ` <small class="muted">🔒 ${unlockIn(h.locked_until)}</small>` : ""}</span><span>${brl(h.value_now)}</span></div>`).join("")}<button type="button" class="btn" data-tabgo="port" style="align-self:flex-start">Ver carteira completa</button></div>` : ""}`;
 }
@@ -1461,7 +1473,7 @@ async function loadSell() {
 $("sellBox").addEventListener("click", (e) => { if (e.target.closest("[data-back]")) go("mine"); });
 
 // ------------------------------------------------ Wiring
-const loaders = { hoje: loadHoje, setup: loadSetup, buy: loadBuy, mine: loadMine, sell: loadSell, market: loadMarket, hist: () => { loadIndex(); return loadHist(); }, routes: loadRoutesPage, arb: loadArb, sim: loadSim, trades: loadTrades, watch: loadWatch, port: loadPort, weekly: loadWeekly };
+const loaders = { hoje: loadHoje, inv: loadKeep, setup: loadSetup, buy: loadBuy, mine: loadMine, sell: loadSell, market: loadMarket, hist: () => { loadIndex(); return loadHist(); }, routes: loadRoutesPage, arb: loadArb, sim: loadSim, trades: loadTrades, watch: loadWatch, port: loadPort, weekly: loadWeekly };
 let tab = "market";
 function go(t) {
   tab = t;
