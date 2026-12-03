@@ -81,5 +81,31 @@
     };
     return { pos, buy: learned("buy", buy), sell: learned("sell", sell), why };
   }
-  g.CS2Plan = { planBudget, spike, timing };
+  /**
+   * "Montar inventário": pick a mix of skins to keep that fits the budget. Highest score first, one skin per
+   * weapon on the first pass (variety), then a second pass that allows repeats of weapon type to use the money left.
+   * A single skin can take the whole budget only when nothing else fits.
+   * @param {{item_id:number, weapon?:string|null, best_price:number, score:number}[]} picks sorted or not
+   * @param {number} budget
+   * @param {{maxShare?:number}} [opts] max share of the budget per skin when there are alternatives (default 0.6)
+   * @returns {{lines:any[], spent:number, left:number}}
+   */
+  function buildInventory(picks, budget, opts = {}) {
+    const maxShare = opts.maxShare ?? 0.6;
+    const list = (picks ?? []).filter((p) => p && p.best_price > 0 && p.best_price <= budget).slice().sort((a, b) => b.score - a.score);
+    const lines = [], used = new Set(), weapons = new Set();
+    let left = budget;
+    const cap = list.length > 1 ? budget * maxShare : budget;
+    for (const pass of [0, 1]) {
+      for (const p of list) {
+        if (used.has(p.item_id) || p.best_price > left || p.best_price > cap) continue;
+        if (pass === 0 && p.weapon && weapons.has(p.weapon)) continue;
+        lines.push(p); used.add(p.item_id); if (p.weapon) weapons.add(p.weapon);
+        left = Math.round((left - p.best_price) * 100) / 100;
+      }
+    }
+    if (!lines.length && list.length) { const p = list[0]; lines.push(p); left = Math.round((budget - p.best_price) * 100) / 100; }
+    return { lines, spent: Math.round((budget - left) * 100) / 100, left };
+  }
+  g.CS2Plan = { planBudget, spike, timing, buildInventory };
 })(globalThis);
