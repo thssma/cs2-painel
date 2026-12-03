@@ -24,6 +24,7 @@ h1{margin:0;font-size:30px;line-height:1.05}h1 span{color:var(--acc)}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
 .kpi b{display:block;font-size:30px;line-height:1.1}.kpi small{color:var(--mute)}
 .brand{display:flex;align-items:center;gap:14px}
+.health{margin-top:4px;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:2px 10px;font-size:12px;cursor:pointer}.health.ok{color:var(--up,#3fb950)}.health.bad{color:#f85149;border-color:#f8514955}
 h1 em{font-style:normal;color:var(--mute);font-size:20px;margin-left:6px}h1 em::before{content:"/ "}
 .burger{all:unset;cursor:pointer;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);display:grid;place-content:center;gap:5px;flex:none}
 .burger span{display:block;width:20px;height:2px;border-radius:2px;background:var(--ink)}.burger:hover{border-color:var(--acc)}.burger:focus-visible{outline:2px solid var(--acc)}
@@ -163,7 +164,7 @@ button.btn.sm{min-height:32px;min-width:32px;padding:4px 8px;font-size:15px}butt
 <body>
 <header>
   <div class="brand"><button type="button" class="burger" id="burger" aria-label="Abrir menu" aria-expanded="false" aria-controls="tabs"><span></span><span></span><span></span></button>
-  <div><h1>CS2 <span>Skin Tracker</span> <em id="secTitle">Mercado</em></h1><div class="muted" id="updated">Carregando…</div></div></div>
+  <div><h1>CS2 <span>Skin Tracker</span> <em id="secTitle">Mercado</em></h1><div class="muted" id="updated">Carregando…</div><button type="button" id="health" class="health" hidden></button></div></div>
   <form id="authBox" class="bar" style="margin:0" autocomplete="off">
     <label class="muted" for="owner">Seu nome</label><input id="owner" maxlength="40" placeholder="ex.: Matheus" style="width:150px">
     <span id="authState" class="muted"></span>
@@ -345,6 +346,18 @@ renderAuth();
 // a stored token may have expired or been revoked
 if (SESSION?.token) sb.rpc("session_info").then(({ data }) => { if (!data?.owner) { SESSION = null; try { localStorage.removeItem("cs2session"); } catch {} renderAuth(); tryLogin(); } });
 else if ($("owner").value && PROFILE) tryLogin();
+
+// ------------------------------------------------ health
+async function loadHealth() {
+  const { data, error } = await sb.from("health_state").select("name,label,ok,last_seen");
+  const el = $("health"); if (error || !data?.length) { el.hidden = true; return; }
+  const bad = data.filter((h) => !h.ok);
+  el.hidden = false; el.className = `health ${bad.length ? "bad" : "ok"}`;
+  el.textContent = bad.length ? `⚠️ ${bad.length} parado${bad.length > 1 ? "s" : ""}: ${bad.map((h) => h.label || h.name).join(", ")}` : "● Sistema OK";
+  el.title = data.map((h) => `${h.ok ? "✅" : "⚠️"} ${h.label || h.name} — último dado ${h.last_seen ? new Date(h.last_seen).toLocaleString("pt-BR") : "nunca"}`).join("\n");
+}
+$("health").onclick = (e) => alertTitle(e.currentTarget);
+function alertTitle(el) { el.textContent = el.textContent.includes("—") ? (loadHealth(), el.textContent) : el.title.split("\n").join(" · "); }
 
 // ------------------------------------------------ KPIs
 async function loadKpis() {
@@ -1553,7 +1566,7 @@ const closeDlg = () => { if (history.state?.dlg) history.back(); else $("dlg").c
 $("dClose").addEventListener("click", closeDlg);
 $("dlg").addEventListener("cancel", (e) => { e.preventDefault(); closeDlg(); });
 $("idxKind").addEventListener("change", loadIndex);
-renderHead(); loadKpis();
+renderHead(); loadKpis(); loadHealth(); setInterval(loadHealth, 5 * 6e4);
 { applyMode(); const st = parseHash(); arbRoute = st.r; arbVerdict = st.v; BUY_KEY = st.o; SELL_ID = st.s; history.replaceState(st, "", navUrl(st)); NAV.popping = true; try { go(st.tab); } finally { NAV.popping = false; } }
 fetch("images.json").then((r) => r.ok ? r.json() : null).then((j) => { if (j) { IMAGES = j; loaders[tab](); } }).catch(() => {});
 }
