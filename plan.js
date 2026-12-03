@@ -87,17 +87,20 @@
    * A single skin can take the whole budget only when nothing else fits.
    * @param {{item_id:number, weapon?:string|null, best_price:number, score:number}[]} picks sorted or not
    * @param {number} budget
-   * @param {{maxShare?:number}} [opts] max share of the budget per skin when there are alternatives (default 0.6)
+   * @param {{maxShare?:number, count?:number}} [opts] max share of the budget per skin when there are alternatives
+   *   (default 0.6, or 1.8/count when a number of skins is wanted) · count: stop after that many skins
    * @returns {{lines:any[], spent:number, left:number}}
    */
   function buildInventory(picks, budget, opts = {}) {
-    const maxShare = opts.maxShare ?? 0.6;
+    const count = opts.count > 0 ? Math.floor(opts.count) : Infinity;
+    const maxShare = opts.maxShare ?? (Number.isFinite(count) ? Math.min(0.6, 1.8 / count) : 0.6);
     const list = (picks ?? []).filter((p) => p && p.best_price > 0 && p.best_price <= budget).slice().sort((a, b) => b.score - a.score);
     const lines = [], used = new Set(), weapons = new Set();
     let left = budget;
     const cap = list.length > 1 ? budget * maxShare : budget;
     for (const pass of [0, 1]) {
       for (const p of list) {
+        if (lines.length >= count) break;
         if (used.has(p.item_id) || p.best_price > left || p.best_price > cap) continue;
         if (pass === 0 && p.weapon && weapons.has(p.weapon)) continue;
         lines.push(p); used.add(p.item_id); if (p.weapon) weapons.add(p.weapon);

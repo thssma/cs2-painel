@@ -1109,7 +1109,7 @@ const KIND_WEAPONS = { rifle: ["AK-47", "M4A4", "M4A1-S", "FAMAS", "Galil AR", "
   smg: ["MAC-10", "MP9", "MP7", "MP5-SD", "UMP-45", "P90", "PP-Bizon"], heavy: ["Nova", "XM1014", "Sawed-Off", "MAG-7", "M249", "Negev"],
   knife: ["Karambit", "Butterfly Knife", "M9 Bayonet", "Bayonet", "Talon Knife", "Skeleton Knife", "Flip Knife", "Stiletto Knife", "Ursus Knife", "Huntsman Knife", "Falchion Knife", "Bowie Knife", "Gut Knife", "Navaja Knife", "Shadow Daggers", "Classic Knife", "Nomad Knife", "Paracord Knife", "Survival Knife", "Kukri Knife"],
   gloves: ["Sport Gloves", "Specialist Gloves", "Driver Gloves", "Moto Gloves", "Hand Wraps", "Hydra Gloves", "Bloodhound Gloves", "Broken Fang Gloves"], agent: [] };
-let KEEP = (() => { try { const v = JSON.parse(localStorage.getItem("cs2keep")); return { budget: +v?.budget || 0, kinds: Array.isArray(v?.kinds) ? v.kinds : [], weapons: Array.isArray(v?.weapons) ? v.weapons : [] }; } catch { return { budget: 0, kinds: [], weapons: [] }; } })();
+let KEEP = (() => { try { const v = JSON.parse(localStorage.getItem("cs2keep")); return { budget: +v?.budget || 0, count: [3, 5, 8, 12].includes(+v?.count) ? +v.count : 5, kinds: Array.isArray(v?.kinds) ? v.kinds : [], weapons: Array.isArray(v?.weapons) ? v.weapons : [] }; } catch { return { budget: 0, count: 5, kinds: [], weapons: [] }; } })();
 const saveKeep = () => saveLocal("cs2keep", JSON.stringify(KEEP));
 const goalSwitch = () => `<div class="s-chips" role="group" aria-label="Objetivo"><small class="muted">Objetivo:</small>
   <button type="button" data-goal="flip" class="${GOAL === "flip" ? "on" : ""}" aria-pressed="${GOAL === "flip"}">Revender com lucro</button>
@@ -1121,14 +1121,17 @@ async function loadKeep(box) {
   const form = `<div class="s-card"><h3 class="s-h">Montar inventário</h3>
     <span class="muted">Para ter, não para revender: mostramos as skins com o melhor momento de compra agora, olhando preço no ano, desconto entre os sites, tendência, o que o sistema aprendeu e popularidade. Velocidade de revenda quase não conta.</span>
     <form class="s-row" data-keep style="flex-wrap:wrap"><label for="kb">Quanto investir R$</label><input id="kb" name="v" class="s-in" type="number" min="1" step="1" value="${budget || ""}" placeholder="300" required style="max-width:160px"><button class="s-go" style="min-height:44px">Montar</button></form>
+    <div class="s-chips" role="group" aria-label="Quantas skins"><small class="muted">Quantas skins:</small>${[3, 5, 8, 12].map((n) => `<button type="button" data-count="${n}" class="${KEEP.count === n ? "on" : ""}" aria-pressed="${KEEP.count === n}">${n}</button>`).join("")}</div>
     <div class="s-chips" role="group" aria-label="Tipos de arma"><small class="muted">Tipos:</small>${KINDS.map(([k, l]) => `<button type="button" data-kind="${k}" class="${KEEP.kinds.includes(k) ? "on" : ""}" aria-pressed="${KEEP.kinds.includes(k)}">${l}</button>`).join("")}<small class="muted">${KEEP.kinds.length ? "" : "(nenhum = todos)"}</small></div>
     ${weaps.length ? `<div class="s-chips" role="group" aria-label="Armas"><small class="muted">Armas:</small>${weaps.map((w) => `<button type="button" data-weap="${esc(w)}" class="${KEEP.weapons.includes(w) ? "on" : ""}" aria-pressed="${KEEP.weapons.includes(w)}">${esc(w)}</button>`).join("")}<small class="muted">${KEEP.weapons.length ? "" : "(nenhuma = todas)"}</small></div>` : ""}</div>`;
   const head = `<div class="s-row" style="justify-content:space-between;flex-wrap:wrap"><h2 class="s-h" style="font-size:32px">${getOwner() ? `Olá, ${esc(getOwner())}` : "Hoje"}</h2>${goalSwitch()}</div>`;
   if (!budget) { box.innerHTML = head + form; return; }
   box.innerHTML = head + form + `<div class="card empty">Montando…</div>`;
-  const { data, error } = await sb.rpc("collector_picks", { p_max: budget, p_kinds: KEEP.kinds, p_weapons: KEEP.weapons.filter((w) => weaps.includes(w)), p_limit: 200 });
+  // each skin at least budget / (count × 2.5), so the money goes into a few real skins instead of dozens of cheap ones
+  const pMin = Math.round((budget / (KEEP.count * 2.5)) * 100) / 100;
+  const { data, error } = await sb.rpc("collector_picks", { p_max: budget, p_kinds: KEEP.kinds, p_weapons: KEEP.weapons.filter((w) => weaps.includes(w)), p_limit: 200, p_min: pMin });
   if (error) { box.innerHTML = head + form + `<div class="card empty err">${esc(error.message)}</div>`; return; }
-  const inv = CS2Plan.buildInventory(data ?? [], budget), inSet = new Set(inv.lines.map((l) => l.item_id));
+  const inv = CS2Plan.buildInventory(data ?? [], budget, { count: KEEP.count }), inSet = new Set(inv.lines.map((l) => l.item_id));
   const others = (data ?? []).filter((p) => !inSet.has(p.item_id)).slice(0, 8);
   const card = (p) => { const u = marketUrl(p.best_market, p.market_hash_name); return `<div class="s-card">
       <div class="s-row">${pic(p.market_hash_name)}<div><b style="display:block;line-height:1.3">${esc(p.market_hash_name)}</b><span class="s-sem ${p.score >= 70 ? "ok" : p.score >= 55 ? "at" : "no"}" style="margin-top:6px">● nota ${Math.round(p.score)}</span></div></div>
@@ -1136,7 +1139,7 @@ async function loadKeep(box) {
       ${p.reasons?.length ? `<small class="muted">${esc(p.reasons.join(" · "))}</small>` : ""}
       ${u ? `<a class="s-go2" href="${esc(u)}" target="_blank" rel="noopener" style="min-height:44px;display:inline-flex;align-items:center;justify-content:center">Abrir na ${esc(p.best_market)}</a>` : ""}</div>`; };
   box.innerHTML = head + form + (inv.lines.length ? `<div class="s-card"><div class="s-row" style="justify-content:space-between;flex-wrap:wrap"><h3 class="s-h">Seu inventário sugerido</h3><span><b>${brl(inv.spent)}</b> <span class="muted">de ${brl(budget)}${inv.left >= 1 ? ` · sobram ${brl(inv.left)}` : ""}</span></span></div>
-      <small class="muted">Uma skin por arma primeiro, para variar; nenhuma passa de 60% do valor quando há outras opções. Comprar é com você, no site indicado.</small></div>
+      <small class="muted">Até ${KEEP.count} skins, de pelo menos ${brl(pMin)} cada; uma por arma primeiro, para variar. Comprar é com você, no site indicado.</small></div>
       <div class="s-grid">${inv.lines.map(card).join("")}</div>`
     : `<div class="card empty">${(data ?? []).length ? "Nada cabe nesse valor com esses filtros." : "Nenhuma skin com esses filtros cabe nesse valor. Tente aumentar o valor ou marcar mais tipos."}</div>`)
     + (others.length ? `<h3 class="s-h">Outras boas opções</h3><div class="s-grid">${others.map(card).join("")}</div>` : "");
@@ -1211,7 +1214,8 @@ $("hojeBox").addEventListener("click", (e) => {
 });
 
 $("hojeBox").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-goal],[data-kind],[data-weap]"); if (!b) return;
+  const b = e.target.closest("[data-goal],[data-kind],[data-weap],[data-count]"); if (!b) return;
+  if (b.dataset.count) { KEEP.count = +b.dataset.count; saveKeep(); return loadHoje(); }
   if (b.dataset.goal) { GOAL = b.dataset.goal; saveLocal("cs2goal", GOAL); return loadHoje(); }
   const tog = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   if (b.dataset.kind) { KEEP.kinds = tog(KEEP.kinds, b.dataset.kind); const ok = new Set(KEEP.kinds.flatMap((k) => KIND_WEAPONS[k] ?? [])); KEEP.weapons = KEEP.weapons.filter((w) => ok.has(w)); }
