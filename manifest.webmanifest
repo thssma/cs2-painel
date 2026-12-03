@@ -1,0 +1,21 @@
+{
+  "name": "CS2 Skin Tracker",
+  "short_name": "CS2 Skins",
+  "description": "Rotas de revenda, inventário e alertas de skins do CS2",
+  "lang": "pt-BR",
+  "start_url": "./?pwa=1",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101318",
+  "theme_color": "#101318",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Revender", "url": "./#hoje" },
+    { "name": "Criar inventário", "url": "./#inv" },
+    { "name": "Minhas skins", "url": "./#mine" }
+  ]
+}
