@@ -1116,7 +1116,7 @@ const ago = (h) => h == null ? "" : h < 1 ? `há ${Math.max(1, Math.round(h * 60
 // "Criar inventário" (aba inv): comprar para ter, não para revender (042). Nota = momento de compra; revenda quase não conta.
 const KINDS = [["rifle", "Rifles"], ["sniper", "Snipers"], ["pistol", "Pistolas"], ["smg", "Submetralhadoras"], ["heavy", "Pesadas"], ["knife", "Facas"], ["gloves", "Luvas"], ["agent", "Agentes"]];
 const KIND_WEAPONS = { rifle: ["AK-47", "M4A4", "M4A1-S", "FAMAS", "Galil AR", "AUG", "SG 553"], sniper: ["AWP", "SSG 08", "SCAR-20", "G3SG1"],
-  pistol: ["Glock-18", "USP-S", "P2000", "P250", "Five-SeveN", "Tec-9", "CZ75-Auto", "Desert Eagle", "Dual Berettas", "R8 Revolver"],
+  pistol: ["Glock-18", "USP-S", "P2000", "P250", "Five-SeveN", "Tec-9", "CZ75-Auto", "Desert Eagle", "Dual Berettas", "R8 Revolver", "Zeus x27"],
   smg: ["MAC-10", "MP9", "MP7", "MP5-SD", "UMP-45", "P90", "PP-Bizon"], heavy: ["Nova", "XM1014", "Sawed-Off", "MAG-7", "M249", "Negev"],
   knife: ["Karambit", "Butterfly Knife", "M9 Bayonet", "Bayonet", "Talon Knife", "Skeleton Knife", "Flip Knife", "Stiletto Knife", "Ursus Knife", "Huntsman Knife", "Falchion Knife", "Bowie Knife", "Gut Knife", "Navaja Knife", "Shadow Daggers", "Classic Knife", "Nomad Knife", "Paracord Knife", "Survival Knife", "Kukri Knife"],
   gloves: ["Sport Gloves", "Specialist Gloves", "Driver Gloves", "Moto Gloves", "Hand Wraps", "Hydra Gloves", "Bloodhound Gloves", "Broken Fang Gloves"], agent: [] };
@@ -1142,7 +1142,7 @@ async function loadKeep() {
   const others = (data ?? []).filter((p) => !inSet.has(p.item_id)).slice(0, 8);
   const card = (p) => {
     const u = marketUrl(p.best_market, p.market_hash_name), off = p.median_price > 0 ? Math.round((1 - p.best_price / p.median_price) * 100) : 0;
-    const tags = (p.reasons ?? []).filter((r) => !/caindo|caro/.test(r)).slice(0, 2), warn = (p.reasons ?? []).find((r) => /caindo|caro/.test(r));
+    const tags = (p.reasons ?? []).filter((r) => !/caindo|caro|sem hist/.test(r)).slice(0, 2), warn = (p.reasons ?? []).find((r) => /caindo|caro|sem hist/.test(r));
     return `<div class="inv-card">
       <div class="inv-top">${pic(p.market_hash_name)}<span class="inv-score ${p.score >= 75 ? "ok" : p.score >= 60 ? "at" : "no"}" title="Nota do momento de compra">${Math.round(p.score)}</span></div>
       <b class="inv-name">${esc(p.market_hash_name)}</b>
