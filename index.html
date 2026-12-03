@@ -193,8 +193,8 @@ button.btn.sm{min-height:32px;min-width:32px;padding:4px 8px;font-size:15px}butt
       <select id="liq"><option value="3">≥ 3 vendas/7d</option><option value="10">≥ 10 vendas/7d</option><option value="0">Qualquer liquidez</option></select>
     </form>
     <div class="card"><div class="scroll"><table>
-      <thead id="mHead"><tr><th><button type="button" class="th" data-h="skin">Skin <b></b></button></th><th class="n"><button type="button" class="th" data-h="skinport_price">Skinport <b></b></button></th><th class="n"><button type="button" class="th" data-h="buff_price">Buff163 <b></b></button></th><th class="n"><button type="button" class="th" data-h="chg_24h">24h <b></b></button></th><th class="n"><button type="button" class="th" data-h="chg_7d">7d <b></b></button></th><th><button type="button" class="th" data-h="status" title="Status da variação mais negociada">Status <b></b></button></th><th class="n"><button type="button" class="th" data-h="sold_24h">Vendas 24h <b></b></button></th><th class="n"><button type="button" class="th" data-h="sold_7d">Vendas 7d <b></b></button></th><th class="n"><button type="button" class="th" data-h="skinport_listings">Anúncios <b></b></button></th><th class="n"><button type="button" class="th" data-h="supply_chg_7d">Oferta 7d <b></b></button></th></tr></thead>
-      <tbody id="rows"><tr><td colspan="10" class="empty">Carregando…</td></tr></tbody>
+      <thead id="mHead"><tr><th><button type="button" class="th" data-h="skin">Skin <b></b></button></th><th class="n"><button type="button" class="th" data-h="skinport_price">Skinport <b></b></button></th><th class="n"><button type="button" class="th" data-h="buff_price">Buff163 <b></b></button></th><th class="n mx-site">CSFloat</th><th class="n mx-site">Market.CSGO</th><th class="n mx-site">CS.MONEY</th><th class="n mx-site">LIS-SKINS</th><th class="n mx-site">DashSkins</th><th class="n mx-site">CS.TRADE</th><th class="n mx-site" title="Mediana de vendas 7 dias, com a taxa da Steam">Steam</th><th class="n"><button type="button" class="th" data-h="chg_24h">24h <b></b></button></th><th class="n"><button type="button" class="th" data-h="chg_7d">7d <b></b></button></th><th><button type="button" class="th" data-h="status" title="Status da variação mais negociada">Status <b></b></button></th><th class="n"><button type="button" class="th" data-h="sold_24h">Vendas 24h <b></b></button></th><th class="n"><button type="button" class="th" data-h="sold_7d">Vendas 7d <b></b></button></th><th class="n"><button type="button" class="th" data-h="skinport_listings">Anúncios <b></b></button></th><th class="n"><button type="button" class="th" data-h="supply_chg_7d">Oferta 7d <b></b></button></th></tr></thead>
+      <tbody id="rows"><tr><td colspan="17" class="empty">Carregando…</td></tr></tbody>
     </table></div>
     <div class="pager"><button class="btn" id="prev">← Anterior</button><span class="muted" id="pageInfo"></span><button class="btn" id="next">Próxima →</button></div></div>
   </section>
@@ -382,6 +382,7 @@ $("mHead").addEventListener("click", (e) => {
   page = 0; renderHead(); loadMarket(); markKpi();
 });
 
+const from = (g, v) => g.n_variants > 1 && v != null ? `<small class="muted">a partir de</small><br>${brl(v)}` : brl(v);
 async function loadMarket() {
   const q = $("q").value.trim(), liq = +$("liq").value;
   const skin = SKIN_MODES[hs.skin], st = STATUS_MODES[hs.status];
@@ -398,9 +399,8 @@ async function loadMarket() {
   if (skin && skin.label !== "A–Z" && !userSort) req = req.order("market_hash_name", { ascending: true });
   req = req.range(page * PAGE, page * PAGE + PAGE - 1);
   const { data, count, error } = await req;
-  if (error) { $("rows").innerHTML = `<tr><td colspan="10" class="empty err">${esc(error.message)}</td></tr>`; return; }
+  if (error) { $("rows").innerHTML = `<tr><td colspan="17" class="empty err">${esc(error.message)}</td></tr>`; return; }
   current = data;
-  const from = (g, v) => g.n_variants > 1 && v != null ? `<small class="muted">a partir de</small><br>${brl(v)}` : brl(v);
   const sub = (g) => {
     const p = [];
     if (g.wears?.length) p.push(`${g.wears.length} desgaste${g.wears.length > 1 ? "s" : ""}`);
@@ -409,13 +409,35 @@ async function loadMarket() {
   };
   $("rows").innerHTML = data.length ? data.map((g, i) => { const u = imgUrl(g.rep_name) ?? imgUrl(g.market_hash_name); return `<tr data-i="${i}">
     <td class="name"><span class="sk">${u ? `<img loading="lazy" src="${esc(u)}" alt="">` : "<i></i>"}<span>${esc(g.market_hash_name)}${sub(g) ? `<br><small class="muted">${esc(sub(g))}</small>` : ""}</span></span></td>
-    <td class="n">${from(g, g.skinport_price)}</td><td class="n">${from(g, g.buff_price)}</td>
+    <td class="n" data-gs="1">${from(g, g.skinport_price)}</td><td class="n" data-gs="2">${from(g, g.buff_price)}</td>${MKT_SITES.map((sid) => `<td class="n" data-gs="${sid}"><small class="muted">…</small></td>`).join("")}
     <td class="n ${cls(g.chg_24h)}">${pct(g.chg_24h)}</td><td class="n ${cls(g.chg_7d)}">${pct(g.chg_7d)}</td><td>${st && g.status !== st ? `${tag(st)}<br><small class="muted">em parte das variações</small>` : tag(g.status)}</td>
     <td class="n">${num(g.sold_24h)}</td><td class="n">${num(g.sold_7d)}</td><td class="n">${num(g.skinport_listings)}</td>
     <td class="n ${cls(-(g.supply_chg_7d ?? 0))}">${pct(g.supply_chg_7d)}</td></tr>`; }).join("")
-    : `<tr><td colspan="10" class="empty">Nenhuma skin com esses filtros.</td></tr>`;
+    : `<tr><td colspan="17" class="empty">Nenhuma skin com esses filtros.</td></tr>`;
   $("pageInfo").textContent = `${num(count)} skins · página ${page + 1} de ${Math.max(1, Math.ceil(count / PAGE))}`;
   $("prev").disabled = page === 0; $("next").disabled = (page + 1) * PAGE >= count;
+  if (data.length) fillSitePrices(data);
+}
+// price on every site for the rows on screen (group_site_prices, migration 039); cheapest buyable site highlighted
+const MKT_SITES = [4, 5, 6, 7, 10, 8, 3];
+async function fillSitePrices(groups) {
+  const seq = (fillSitePrices.seq = (fillSitePrices.seq ?? 0) + 1);
+  const { data, error } = await sb.rpc("group_site_prices", { p_keys: groups.map((g) => g.group_key) });
+  if (seq !== fillSitePrices.seq) return;
+  const by = {};
+  for (const r of data ?? []) (by[r.group_key] ??= {})[r.source] = r.price;
+  const fees = await getFees().catch(() => ({}));
+  groups.forEach((g, i) => {
+    const tr = document.querySelector(`#rows tr[data-i="${i}"]`), p = by[g.group_key] ?? {};
+    if (!tr) return;
+    const buyable = Object.entries(p).filter(([sid, v]) => v > 0 && fees[sid]?.can_buy && +sid !== 3);
+    const best = buyable.length ? +buyable.reduce((a, b) => (b[1] < a[1] ? b : a))[0] : null;
+    if (p[2] == null && g.buff_price) p[2] = g.buff_price;
+    for (const sid of [2, ...MKT_SITES]) {
+      const td = tr.querySelector(`td[data-gs="${sid}"]`);
+      if (td) td.innerHTML = error ? "—" : p[sid] > 0 ? (sid === best ? `<b class="up" title="Mais barato para comprar">${from(g, p[sid])}</b>` : from(g, p[sid])) : `<span class="muted">—</span>`;
+    }
+  });
 }
 
 // ------------------------------------------------ Skin dialog: picture, price on every site, wear tabs, StatTrak/Souvenir
