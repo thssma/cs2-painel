@@ -1015,10 +1015,11 @@ async function loadWeekly() {
 
 // ------------------------------------------------ Modo simples: Hoje + Como comprar
 let MODE = (() => { try { return localStorage.getItem("cs2mode") || "simple"; } catch { return "simple"; } })();
-const SELL_SITES = ["CSFloat", "DashSkins", "Market.CSGO", "LIS-SKINS", "CS.MONEY", "CS.TRADE", "Skinport", "Buff163"];
+// Skinport: price/sales reference only, no buy/sell access (migration 038)
+const SELL_SITES = ["CSFloat", "DashSkins", "Market.CSGO", "LIS-SKINS", "CS.MONEY", "CS.TRADE", "Buff163"];
 const sellMarked = (label) => SELL_OK.some((m) => label === m || String(label).startsWith(`${m} (`));
 const sellLabels = () => SELL_OK.flatMap((m) => m === "DashSkins" ? [m, "DashSkins (na hora)"] : [m]);
-let SELL_OK = (() => { try { const v = JSON.parse(localStorage.getItem("cs2sell")); return Array.isArray(v) && v.length ? v : ["CSFloat", "DashSkins"]; } catch { return ["CSFloat", "DashSkins"]; } })();
+let SELL_OK = (() => { try { const v = JSON.parse(localStorage.getItem("cs2sell")); const ok = Array.isArray(v) ? v.filter((m) => SELL_SITES.includes(m)) : []; return ok.length ? ok : ["CSFloat", "DashSkins"]; } catch { return ["CSFloat", "DashSkins"]; } })();
 let HOJE_ALL = false, BUY_KEY = null;
 let BUDGET = (() => { try { return Math.max(0, +localStorage.getItem("cs2budget") || 0); } catch { return 0; } })();
 let SETUP_DONE = (() => { try { return localStorage.getItem("cs2setup") === "1"; } catch { return true; } })();
