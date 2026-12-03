@@ -852,6 +852,20 @@ $("simForm").addEventListener("submit", async (e) => {
 });
 
 // ------------------------------------------------ Trade journal
+function taxCard(trades) {
+  const months = CS2Plan.monthlyTax(trades).slice(0, 12);
+  if (!months.length) return "";
+  const mm = (k) => { const [y, m] = k.split("-"); return new Date(+y, +m - 1, 1).toLocaleDateString("pt-BR", { month: "short", year: "2-digit" }); };
+  const cur = months[0], due = months.find((m) => m.tax > 0 && m.due >= new Date().toISOString().slice(0, 10));
+  return `<div class="card" style="margin-bottom:12px"><h3 style="margin:0 0 6px">Lucro e imposto por mês</h3>
+    ${due ? `<p class="err" style="margin:0 0 8px">⚠️ ${mm(due.month)}: vendas acima de R$ 35 mil → imposto estimado ${brl(due.tax)} (DARF 4600 até ${new Date(due.due + "T12:00").toLocaleDateString("pt-BR")}).</p>`
+      : `<p class="muted" style="margin:0 0 8px">${mm(cur.month)}: ${brl(cur.sales)} vendidos de R$ 35.000 isentos (${Math.min(100, Math.round(cur.sales / 350))}%).</p>`}
+    <div class="scroll"><table><thead><tr><th>Mês</th><th class="n">Vendas</th><th class="n">Valor vendido</th><th class="n">Lucro real</th><th>Imposto</th></tr></thead><tbody>
+    ${months.map((m) => `<tr><td>${mm(m.month)}</td><td class="n">${m.n}</td><td class="n">${brl(m.sales)}</td><td class="n ${cls(m.profit)}">${brl(m.profit)}</td>
+      <td>${m.exempt ? `<span class="tag t-estavel">isento</span>` : m.tax > 0 ? `<b class="down">${brl(m.tax)}</b> <small class="muted">até ${new Date(m.due + "T12:00").toLocaleDateString("pt-BR")}</small>` : `<span class="tag t-baixa_liquidez">sem lucro</span>`}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="muted" style="margin:6px 0 0;font-size:12px">Estimativa: pessoa física, isenção para vendas de até R$ 35 mil no mês e 15% sobre o lucro acima disso. Vendas em sites de fora e operação frequente podem ter outro tratamento: confirme com um contador.</p></div>`;
+}
 async function loadTrades() {
   if (!getOwner()) return needLogin("tradesBox");
   const [{ data, error }, src] = await Promise.all([sb.from("v_trades").select("*").eq("owner", getOwner()).order("bought_at", { ascending: false }).limit(500), getSources()]);
@@ -864,6 +878,7 @@ async function loadTrades() {
       <div class="kpi"><b>${open.length}</b><small>Em aberto · ${brl(open.reduce((s, t) => s + t.buy_price * t.qty, 0))}</small></div>
       <div class="kpi"><b class="${cls(realized)}">${brl(realized)}</b><small>Lucro realizado (${done.length} vendas)</small></div>
       <div class="kpi"><b>${predicted ? pct(realized / predicted - 1) : "—"}</b><small>Realizado vs previsto</small></div></div>
+    ${taxCard(data)}
     <div class="card"><div class="scroll"><table class="sortable"><thead><tr><th>Skin</th><th>Compra</th><th class="n">Pago</th><th>Venda</th><th class="n">Lucro previsto</th><th class="n">Lucro real</th><th class="nosort"></th></tr></thead><tbody>
     ${data.length ? data.map((t) => `<tr data-id="${t.id}">${nameCell(t.market_hash_name)}
       <td><span class="mk">${esc(t.buy_market ?? "—")}</span>${t.auto ? ` <span class="tag t-estavel" title="Criada sozinha pelo inventário">auto</span>` : ""}${t.sell_price == null ? lockTag(t.tradable_after) : ""}<br><small class="muted">${d(t.bought_at)}${t.note ? " · " + esc(t.note) : ""}</small></td>

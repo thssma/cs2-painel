@@ -112,5 +112,37 @@
     if (!lines.length && list.length) { const p = list[0]; lines.push(p); left = Math.round((budget - p.best_price) * 100) / 100; }
     return { lines, spent: Math.round((budget - left) * 100) / 100, left };
   }
-  g.CS2Plan = { planBudget, spike, timing, buildInventory };
+  g.CS2Plan = { planBudget, spike, timing, buildInventory, monthlyTax, lastBusinessDay };
+
+  // ---------- Lucro real por mês + imposto (ganho de capital, pessoa física) ----------
+  // Regra usada: vendas do mês até o limite (R$ 35 mil, Lei 9.250 art. 22) → isento; acima → 15% sobre o lucro positivo
+  // do mês, DARF 4600 até o último dia útil do mês seguinte (feriados não considerados). Simplificação informativa.
+  const monthKey = (iso) => {
+    const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" }).formatToParts(new Date(iso));
+    return `${p.find((x) => x.type === "year").value}-${p.find((x) => x.type === "month").value}`;
+  };
+  function lastBusinessDay(year, month1) { // last Mon–Fri of the given month (1–12)
+    const d = new Date(Date.UTC(year, month1, 0));
+    while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() - 1);
+    return d.toISOString().slice(0, 10);
+  }
+  /**
+   * @param {Array<{sold_at?:string|null, sell_price?:number|null, qty?:number, realized_profit?:number|null}>} trades
+   * @param {{limit?:number, rate?:number}} opts
+   * @returns {Array<{month:string, n:number, sales:number, profit:number, exempt:boolean, tax:number, due:string|null}>} newest first
+   */
+  function monthlyTax(trades, opts = {}) {
+    const limit = opts.limit ?? 35000, rate = opts.rate ?? 0.15, by = new Map();
+    for (const t of trades ?? []) {
+      if (!t?.sold_at || t.sell_price == null) continue;
+      const k = monthKey(t.sold_at), m = by.get(k) ?? { month: k, n: 0, sales: 0, profit: 0 };
+      m.n++; m.sales += Number(t.sell_price) * Math.max(1, Number(t.qty) || 1); m.profit += Number(t.realized_profit) || 0;
+      by.set(k, m);
+    }
+    return [...by.values()].sort((a, b) => b.month.localeCompare(a.month)).map((m) => {
+      const exempt = m.sales <= limit, tax = exempt ? 0 : cents(Math.max(0, m.profit) * rate);
+      const [y, mo] = m.month.split("-").map(Number);
+      return { ...m, sales: cents(m.sales), profit: cents(m.profit), exempt, tax, due: tax > 0 ? lastBusinessDay(mo === 12 ? y + 1 : y, mo === 12 ? 1 : mo + 1) : null };
+    });
+  }
 })(globalThis);
