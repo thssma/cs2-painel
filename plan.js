@@ -75,7 +75,7 @@
       const a = (acc ?? []).find((r) => r.side === side && r.code === x.k);
       if (!a || !(a.n > 0)) return x;
       const out = { ...x, hit: a.hit_rate, n: a.n };
-      if (x.c !== "at" && a.n >= 20 && a.hit_rate < 45) return { ...out, c: "at", t: side === "buy" ? (x.c === "ok" ? "Espere: esse sinal de compra errou muito nas últimas semanas" : "Sem sinal claro: evitar não tem acertado agora")
+      if (x.c !== "at" && a.n >= 20 && a.hit_rate < 50) return { ...out, c: "at", t: side === "buy" ? (x.c === "ok" ? "Espere: esse sinal de compra errou muito nas últimas semanas" : "Sem sinal claro: evitar não tem acertado agora")
         : x.c === "ok" ? "Sem pressa: esse sinal de venda errou muito nas últimas semanas" : "Sem sinal claro: segurar barata não tem dado certo agora (o mercado segue caindo)" };
       return out;
     };
