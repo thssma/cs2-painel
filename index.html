@@ -59,7 +59,7 @@ table.sortable th.asc::after{content:" ▲";color:var(--acc)}table.sortable th.d
 .s-wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
 .inv-wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
 .inv-ctl{gap:8px;padding:12px 16px}.inv-row{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:10px}.inv-row>small{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
-.inv-sum{display:flex;gap:10px;flex-wrap:wrap}.inv-sum span{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;display:flex;flex-direction:column;min-width:110px}.inv-sum small{color:var(--mute);font-size:12px}.inv-sum b{font-size:18px}
+.inv-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.inv-sum span{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;display:flex;flex-direction:column;min-width:110px}.inv-sum small{color:var(--mute);font-size:12px}.inv-sum b{font-size:18px}
 /* Revender v2: card por oportunidade (foto grande, rota numa linha, lucro em destaque) */
 .rv-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .rv-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rv-pill{border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:13px;color:var(--mute);background:var(--panel)}.rv-pill b{color:var(--up)}
@@ -75,6 +75,12 @@ table.sortable th.asc::after{content:" ▲";color:var(--acc)}table.sortable th.d
 .op-route small{display:block;font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.op-route b{font-size:16px}.op-route>div:last-child{text-align:right}.op-arrow{color:var(--acc);font-weight:800;font-size:18px}
 .op-profit{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.op-profit b{font:700 30px/1 "Barlow Condensed",sans-serif;color:var(--up)}.op-profit span{font-weight:700;color:var(--up);background:color-mix(in srgb,var(--up) 15%,transparent);border-radius:99px;padding:1px 8px;font-size:13px}.op-profit small{color:var(--mute);margin-left:auto}
 .op-warn{font-size:13px;margin:-4px 0 0}
+.mk-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:12px}.mk-c{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}.mk-c small{color:var(--mute);font-size:12.5px}.mk-c b{font:700 28px/1.1 "Barlow Condensed",Inter,sans-serif}.mk-c span{font-size:13px;font-weight:600}.mk-c span.muted{font-weight:400}
+.op-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.op-facts>div{border:1px solid var(--line);border-radius:10px;padding:7px 10px;display:flex;flex-direction:column}.op-facts small{color:var(--mute);font-size:11.5px;line-height:1.3}.op-facts b{font-size:16px}
+.rv-alert.dn,.rv-alert.up{color:var(--ink)}.rv-alert.dn b{color:var(--down)}.rv-alert.up b{color:var(--up)}
+.rv-alert{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:12px 14px;border:1px solid;line-height:1.45}.rv-alert svg{flex:none;margin-top:2px}
+.rv-alert.dn{background:color-mix(in srgb,var(--down) 10%,transparent);border-color:color-mix(in srgb,var(--down) 40%,transparent)}.rv-alert.dn svg{color:var(--down)}
+.rv-alert.up{background:color-mix(in srgb,var(--up) 10%,transparent);border-color:color-mix(in srgb,var(--up) 40%,transparent)}.rv-alert.up svg{color:var(--up)}
 .rv-plan summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.rv-plan summary::-webkit-details-marker{display:none}
 .rv-plan summary .s-up{font-size:20px}.rv-sell{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:10px}
 .rv-sellc{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--up);border-radius:14px;padding:10px}.rv-sellc img,.rv-sellc .s-ph{width:64px;height:48px;object-fit:contain}.rv-sellc>div{flex:1;min-width:0}.rv-sellc b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rv-sellc small{display:block;line-height:1.3}.rv-sell{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))!important}
@@ -277,6 +283,7 @@ body:not(.ro) #authBox #owner,body:not(.ro) #authBox label[for=owner]{display:no
   <section data-panel="setup" hidden><div class="s-wrap" id="setupBox"><div class="skel" style="height:120px"></div><div class="skel" style="height:220px"></div></div></section>
   <section data-panel="buy" hidden><div class="s-wrap" id="buyBox"><div class="skel" style="height:120px"></div><div class="skel" style="height:220px"></div></div></section>
   <section data-panel="market">
+    <div class="mk-sum" id="mkSum"></div>
     <form class="bar" id="filters">
       <input id="q" type="search" placeholder="Buscar skin (ex.: AK-47 Redline)" style="flex:1 1 240px">
       <select id="liq"><option value="3">≥ 3 vendas/7d</option><option value="10">≥ 10 vendas/7d</option><option value="0">Qualquer liquidez</option></select>
@@ -424,13 +431,30 @@ renderAuth();
 if (SESSION?.token) sb.rpc("session_info").then(({ data }) => { if (!data?.owner) { SESSION = null; try { localStorage.removeItem("cs2session"); } catch {} renderAuth(); tryLogin(); } });
 else if ($("owner").value && PROFILE) tryLogin();
 
+// Mercado: summary cards above the table (index, route hit rate, stopped sources, backup)
+async function loadMarketSum() {
+  const box = $("mkSum"); if (!box.innerHTML) box.innerHTML = '<div class="skel" style="height:96px"></div>'.repeat(4);
+  const [{ data: idx }, { data: acc }, { data: hs }] = await Promise.all([
+    sb.from("steam_index").select("week,value").eq("kind", "market").order("week", { ascending: false }).limit(2),
+    sb.from("v_route_accuracy").select("evaluated,hits"), sb.from("health_state").select("name,label,ok,last_seen")]);
+  const chg = idx?.length === 2 && idx[1].value > 0 ? idx[0].value / idx[1].value - 1 : null;
+  const ev = (acc ?? []).reduce((t, a) => ({ e: t.e + a.evaluated, h: t.h + a.hits }), { e: 0, h: 0 });
+  const bad = (hs ?? []).filter((h) => !h.ok && h.name !== "backup"), bk = (hs ?? []).find((h) => h.name === "backup");
+  const since = (d) => d ? new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "—";
+  const card = (t, v, sub, c = "") => `<div class="mk-c"><small>${t}</small><b class="num">${v}</b><span class="${c}">${sub}</span></div>`;
+  box.innerHTML = [
+    card("Índice Steam (mercado geral)", idx?.[0] ? num(Math.round(idx[0].value * 10) / 10) : "—", chg == null ? "sem semana anterior" : `${chg < 0 ? "▼" : "▲"} ${pct(chg)} na semana de ${since(idx[0].week + "T12:00:00")}`, chg == null ? "muted" : chg < 0 ? "dn" : "up"),
+    card("Acerto das rotas", ev.e ? `${Math.round((ev.h / ev.e) * 100)}%` : "—", ev.e ? `${ev.h} de ${ev.e} indicações deram lucro` : "ainda sem avaliações", "muted"),
+    card("Fontes de preço", bad.length ? `${bad.length} parada${bad.length > 1 ? "s" : ""}` : "Todas OK", bad.length ? bad.map((h) => `${esc(h.label || h.name)} desde ${since(h.last_seen)}`).join(" · ") : "coletando normalmente", bad.length ? "dn" : "up"),
+    card("Último backup", bk?.last_seen ? since(bk.last_seen) : "—", bk ? (bk.ok ? "OK" : "atrasado") : "ainda não rodou", bk?.ok ? "up" : "dn")].join("");
+}
 // ------------------------------------------------ health
 async function loadHealth() {
   const { data, error } = await sb.from("health_state").select("name,label,ok,last_seen");
   const el = $("health"); if (error || !data?.length) { el.hidden = true; return; }
   const bad = data.filter((h) => !h.ok);
   el.hidden = false; el.className = `health ${bad.length ? "bad" : "ok"}`;
-  el.textContent = bad.length ? `⚠️ ${bad.length} parado${bad.length > 1 ? "s" : ""}: ${bad.map((h) => h.label || h.name).join(", ")}` : "● Sistema OK";
+  el.textContent = bad.length ? `● ${bad.length} parado${bad.length > 1 ? "s" : ""}: ${bad.map((h) => h.label || h.name).join(", ")}` : "● Sistema OK";
   el.title = data.map((h) => `${h.ok ? "✅" : "⚠️"} ${h.label || h.name} — último dado ${h.last_seen ? new Date(h.last_seen).toLocaleString("pt-BR") : "nunca"}`).join("\n");
 }
 $("health").onclick = (e) => alertTitle(e.currentTarget);
@@ -1359,7 +1383,7 @@ async function loadHoje() {
   const box = $("hojeBox");
   const [{ data: opps, error }, { data: acc }, mine] = await Promise.all([
     sb.from("opportunities").select("*").eq("verdict", "comprar").in("sell_market", sellLabels()).order("score", { ascending: false, nullsFirst: false }).limit(80),
-    sb.from("v_route_accuracy").select("evaluated,hits"),
+    sb.from("v_route_accuracy").select("buy_source,sell_source,evaluated,hits"),
     getOwner() ? sb.from("v_trades").select("id,market_hash_name,buy_price,buy_source,buy_market,sell_market,tradable_after,bought_at,predicted_profit,assetid").eq("owner", getOwner()).is("sold_at", null) : Promise.resolve({ data: [] })]);
   if (error) { box.innerHTML = `<div class="card empty err">${esc(error.message)}</div>`; return; }
   const seen = new Set(), best = [];
@@ -1374,7 +1398,9 @@ async function loadHoje() {
   const listed = ready.length ? await csfListed() : new Map();
   const fresh = Math.min(...(opps ?? []).map((o) => o.data_age_h ?? 99));
   // "Quanto investir": budget minus what is already in skins, split across the best (safe first) suggestions
-  const fees = await getFees();
+  const [fees, { data: mIdx }] = await Promise.all([getFees(), sb.from("steam_index").select("week,value").eq("kind", "market").order("week", { ascending: false }).limit(2)]);
+  const accBy = Object.fromEntries((acc ?? []).map((a) => [`${a.buy_source}-${a.sell_source}`, a]));
+  const mChg = mIdx?.length === 2 && mIdx[1].value > 0 ? mIdx[0].value / mIdx[1].value - 1 : null;
   const inSkins = open.reduce((t, x) => t + x.buy_price * (1 + (fees[x.buy_source]?.buy_friction ?? 0)), 0);
   const free = Math.max(0, BUDGET - inSkins);
   // plan: never the "Evite" ones; "Atenção" ones get at most 20% of the money
@@ -1399,6 +1425,9 @@ async function loadHoje() {
         <div class="op-route"><div><small>Compra · ${esc(o.buy_market)}</small><b>${brl(o.buy_price)}</b></div><span class="op-arrow" aria-hidden="true">→</span>
           <div><small>Venda · ${esc(o.sell_market)} ~7d</small><b>${brl(o.exit_price)}</b></div></div>
         <div class="op-profit"><b>+${brl(o.net_profit)}</b>${o.margin != null ? `<span>${pct(o.margin)}</span>` : ""}<small>até ${maxQty(o)} un.</small></div>
+        ${(() => { const a = accBy[`${o.buy_source}-${o.sell_source}`], f = fees[o.sell_source], d = 7 + 1 + (Number(f?.payout_delay_days) || 0);
+          const ch = a?.evaluated >= 5 ? `<b>${Math.round((a.hits / a.evaluated) * 100)}%</b><small>${a.hits} de ${a.evaluated} deram lucro</small>` : `<b class="muted">—</b><small>poucos dados nesta rota</small>`;
+          return `<div class="op-facts"><div><small>Chance de lucro</small>${ch}</div><div><small>Dinheiro de volta</small><b>~${d} dias</b><small>7 de trava + venda${f?.payout_delay_days ? ` + ${f.payout_delay_days} de saque` : ""}</small></div></div>`; })()}
         ${sm.c !== "ok" ? `<p class="op-warn" style="color:var(--${sm.c === "no" ? "down" : "warn"})">${esc(sm.why)}</p>` : ""}
         <button type="button" class="${i ? "s-go2" : "s-go"}" data-buy="${oKey(o)}">Como comprar</button></div></article>`;
   };
@@ -1410,6 +1439,7 @@ async function loadHoje() {
   box.innerHTML = `
     <div class="rv-top"><h2 class="s-h" style="font-size:30px">Revender</h2>
       <div class="rv-meta">${isFinite(fresh) ? `<span class="rv-pill">preços ${ago(fresh)}</span>` : ""}<span class="rv-pill">${ev.e ? `<b>${ev.h}/${ev.e}</b> indicações deram lucro` : "placar de acerto: em breve"}</span><button type="button" class="btn" data-tabgo="setup"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg></button></div></div>
+    ${mChg != null && Math.abs(mChg) >= 0.03 ? `<div class="rv-alert ${mChg < 0 ? "dn" : "up"}" role="note"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${mChg < 0 ? '<polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/>' : '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>'}</svg><span><b>Mercado em ${mChg < 0 ? "queda" : "alta"}: ${pct(mChg)} na semana</b> <span class="muted">(índice Steam, semana de ${new Date(mIdx[0].week + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}).</span> ${mChg < 0 ? "Só aparecem compras que ainda dão lucro depois dos 7 dias de trava; prefira as marcadas como Seguro." : "Bom momento para vender o que já destravou."}</span></div>` : ""}
     ${ready.length ? `<h3 class="s-h">Hora de vender</h3><div class="rv-sell">${ready.map((t) => { const lp = listed.get(t.market_hash_name)?.brl; return `<div class="rv-sellc"${lp != null ? ' style="border-color:var(--line)"' : ""}>${pic(t.market_hash_name)}<div><b title="${esc(t.market_hash_name)}">${esc(t.market_hash_name)}</b><small class="muted">pagou ${brl(t.buy_price)}${lp != null ? ` · anunciada por ${brl(Number(lp))}` : " · trava acabou"}</small></div>
       ${lp != null ? `<a class="s-go2" style="min-height:40px" href="https://csfloat.com/profile" target="_blank" rel="noopener">Na CSFloat</a>` : `<button type="button" class="s-go" style="min-height:40px" data-sellgo="${t.id}">Vender</button>`}</div>`; }).join("")}</div>` : ""}
     ${locked.length ? `<div class="rv-pill" style="border-radius:12px;padding:8px 12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><span>🔒 <b style="color:var(--ink)">${locked.length} na trava</b> · ${locked.map((t) => `${esc(t.market_hash_name.replace(/ \(.+\)$/, ""))} ${lockAt(t) ? `(${offsite(t) ? "no site, " : ""}${unlockIn(lockAt(t))})` : ""}`).join(" · ")}</span><button type="button" class="btn" data-tabgo="mine">Minhas skins</button></div>` : ""}
@@ -1567,6 +1597,7 @@ function track(st) {
   const lab = ["Comprada", "Na trava", "Vender", "Vendida"];
   return `<div class="s-trk">${lab.map((_, i) => `<i class="${i < st ? "d" : i === st ? "c" : ""}"></i>`).join("")}</div><div class="s-lbl">${lab.map((l, i) => `<span class="${i === st ? "c" : ""}">${l}</span>`).join("")}</div>`;
 }
+let MINE_F = "all";
 async function loadMine() {
   const box = $("mineBox");
   if (!getOwner()) { box.innerHTML = `<div class="s-card"><h2 class="s-h">Minhas skins</h2><span class="muted">Nenhum item.</span></div>`; return; }
@@ -1580,6 +1611,16 @@ async function loadMine() {
   const val = port.reduce((t, h) => t + (h.value_now ?? 0), 0), gain = sold.reduce((t, x) => t + (x.realized_profit ?? 0), 0);
   const openIds = new Set(open.map((t) => t.item_id));
   const loose = port.filter((h) => !openIds.has(h.item_id)).slice(0, 8);
+  const unitNow = Object.fromEntries(port.filter((h) => h.value_now != null && h.qty > 0).map((h) => [h.item_id, h.value_now / h.qty]));
+  const paidOf = (t) => t.buy_price * Math.max(1, Number(t.qty) || 1) * (1 + (fees[t.buy_source]?.buy_friction ?? 0));
+  const paidSum = open.reduce((a, t) => a + paidOf(t), 0);
+  const nowKnown = open.filter((t) => unitNow[t.item_id] != null);
+  const nowSum = nowKnown.reduce((a, t) => a + unitNow[t.item_id] * Math.max(1, Number(t.qty) || 1), 0), paidKnown = nowKnown.reduce((a, t) => a + paidOf(t), 0);
+  const groupOf = (t) => { const st = stageOf(t); return st === 2 ? (listed.get(t.market_hash_name) ? "sale" : "ready") : st === 1 ? "lock" : "coming"; };
+  const FILTERS = [["all", "Todas"], ["sale", "À venda"], ["ready", "Prontas"], ["lock", "Travadas"], ["coming", "Chegando"]];
+  const cnt = (k) => k === "all" ? open.length : open.filter((t) => groupOf(t) === k).length;
+  if (MINE_F !== "all" && !cnt(MINE_F)) MINE_F = "all";
+  const shown = MINE_F === "all" ? open : open.filter((t) => groupOf(t) === MINE_F);
   const WEAR = { "Factory New": "FN", "Minimal Wear": "MW", "Field-Tested": "FT", "Well-Worn": "WW", "Battle-Scarred": "BS" };
   const split = (n) => { const m = / \((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$/.exec(n); return m ? [n.slice(0, m.index), WEAR[m[1]]] : [n, ""]; };
   const card = (t) => {
@@ -1594,21 +1635,22 @@ async function loadMine() {
           <div><small>${ls ? "Anunciada · CSFloat" : "Lucro previsto"}</small><b${ls ? "" : ' style="color:var(--up)"'}>${ls ? brl(ls.brl) : t.predicted_profit ? "+" + brl(t.predicted_profit) : "—"}</b></div></div>
         ${track(st)}
         ${t.needs_review ? `<form class="s-row" data-fixbuy="${t.id}" style="flex-wrap:wrap"><label for="pb${t.id}" style="font-size:14px">Confira: paguei</label><input id="pb${t.id}" name="p" class="s-in" type="number" step="0.01" min="0" value="${t.buy_price}"><button class="s-go2" style="min-height:44px">Certo</button></form>` : ""}
-        ${ls ? `<small class="muted">Se alguém anunciar mais barato, o robô baixa até ${brl(ls.floor)}. Avisamos quando vender.</small><a class="s-go2" href="https://csfloat.com/profile" target="_blank" rel="noopener">Ver na CSFloat</a>`
+        ${ls ? `<small class="muted">Se alguém anunciar mais barato, o robô baixa até ${brl(ls.floor)}. Avisamos quando vender.</small><div class="s-row" style="gap:8px"><a class="s-go2" style="flex:1;min-height:44px" href="https://csfloat.com/profile" target="_blank" rel="noopener">Ver anúncio</a><button type="button" class="s-go2" style="flex:1;min-height:44px" data-sellgo="${t.id}">Mudar preço</button></div>`
           : st === 2 ? `${offsite(t) ? `<small class="muted">A proteção acabou: retire para a Steam ou venda na ${esc(t.buy_market ?? "loja")}.</small>` : ""}<button type="button" class="s-go" data-sellgo="${t.id}">Vender agora</button>`
           : st === 1 && offsite(t) ? `<form class="s-row" data-hold="${t.id}" style="flex-wrap:wrap"><label for="hd${t.id}" style="font-size:14px">Libera no site em</label><input id="hd${t.id}" name="d" class="s-in" type="date" value="${new Date(lockAt(t)).toISOString().slice(0, 10)}" style="max-width:170px"><button class="s-go2" style="min-height:44px">Salvar</button></form>`
           : st === 1 ? `<small class="muted">Pode usar no jogo. Avisamos no Telegram quando liberar.</small>` : `<small class="muted">Aceite a troca na Steam; quando chegar, entra na trava de 7 dias.</small>`}</div></article>`;
   };
   box.innerHTML = `<div class="rv-top"><h2 class="s-h" style="font-size:30px">Minhas skins</h2><div class="rv-meta"><span class="rv-pill">${syncText(syncR.data)}</span></div></div>
-    <div class="inv-sum"><span><small>Valem hoje</small><b>${brl(val)}</b></span><span><small>Em andamento</small><b>${open.length}</b></span><span><small>Lucro das vendas</small><b style="color:${gain >= 0 ? "var(--up)" : "var(--down)"}">${brl(gain)}</b></span></div>
-    <h3 class="s-h">Em andamento</h3>
-    ${open.length ? `<div class="op-grid">${open.map(card).join("")}</div>`
+    <div class="inv-sum"><span><small>Pagou</small><b class="num">${brl(paidSum)}</b><small class="muted">${open.length} em andamento</small></span><span><small>Vale hoje</small><b class="num">${nowKnown.length ? brl(nowSum) : "—"}</b>${nowKnown.length < open.length ? `<small class="muted">${open.length - nowKnown.length} sem preço</small>` : ""}</span><span><small>Resultado</small>${nowKnown.length ? `<b class="num ${nowSum - paidKnown >= 0 ? "up" : "dn"}">${nowSum - paidKnown >= 0 ? "+" : ""}${brl(nowSum - paidKnown)}</b>` : "<b>—</b>"}<small class="muted">se vender pelo preço de hoje</small></span><span><small>Lucro das vendas</small><b class="num" style="color:${gain >= 0 ? "var(--up)" : "var(--down)"}">${brl(gain)}</b></span></div>
+    <div class="rv-top"><h3 class="s-h">Em andamento</h3>${open.length ? `<div class="s-chips" role="group" aria-label="Filtrar">${FILTERS.filter(([k]) => k === "all" || cnt(k)).map(([k, l]) => `<button type="button" data-mf="${k}" class="${MINE_F === k ? "on" : ""}" aria-pressed="${MINE_F === k}">${l} · ${cnt(k)}</button>`).join("")}</div>` : ""}</div>
+    ${open.length ? `<div class="op-grid">${shown.map(card).join("")}</div>`
       : `<div class="s-card"><span class="muted">Nenhuma compra em andamento. As sugestões estão em <button type="button" class="btn" data-tabgo="hoje">Revender</button></span></div>`}
     ${sold.length ? `<h3 class="s-h">Vendidas</h3><div class="s-card" style="gap:2px">${sold.map((x) => `<div class="s-ln"><span>${esc(x.market_hash_name)} <small class="muted">${x.sell_market ? "· " + esc(x.sell_market) + " · " : "· "}${new Date(x.sold_at).toLocaleDateString("pt-BR")}</small></span><b style="color:${(x.realized_profit ?? 0) >= 0 ? "var(--up)" : "var(--down)"}">${brl(x.realized_profit)}</b></div>`).join("")}<small class="muted">Lucro real, já sem as taxas dos sites.</small></div>` : ""}
     ${loose.length ? `<h3 class="s-h">Outras skins no inventário</h3><div class="inv-grid">${loose.map((h) => `<div class="inv-card"><div class="inv-top">${pic(h.market_hash_name)}${h.locked_until && new Date(h.locked_until) > Date.now() ? `<span class="inv-score at" title="Na trava">🔒 ${unlockIn(h.locked_until)}</span>` : ""}</div><b class="inv-name">${esc(h.market_hash_name)}</b><div class="inv-price"><b>${brl(h.value_now)}</b><small>${h.qty > 1 ? `${h.qty} un.` : "valor hoje"}</small></div></div>`).join("")}</div><button type="button" class="btn" data-tabgo="port" style="align-self:flex-start">Ver carteira completa</button>` : ""}`;
 }
 $("mineBox").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-sellgo],[data-tabgo]"); if (!b) return;
+  const b = e.target.closest("[data-sellgo],[data-tabgo],[data-mf]"); if (!b) return;
+  if (b.dataset.mf) { MINE_F = b.dataset.mf; return loadMine(); }
   if (b.dataset.tabgo) return go(b.dataset.tabgo);
   SELL_ID = b.dataset.sellgo; go("sell");
 });
@@ -1679,7 +1721,7 @@ async function loadSell() {
 $("sellBox").addEventListener("click", (e) => { if (e.target.closest("[data-back]")) go("mine"); });
 
 // ------------------------------------------------ Wiring
-const loaders = { hoje: loadHoje, inv: loadKeep, setup: loadSetup, buy: loadBuy, mine: loadMine, sell: loadSell, market: loadMarket, hist: () => { loadIndex(); return loadHist(); }, routes: loadRoutesPage, arb: loadArb, sim: loadSim, trades: loadTrades, watch: loadWatch, port: loadPort, weekly: loadWeekly };
+const loaders = { hoje: loadHoje, inv: loadKeep, setup: loadSetup, buy: loadBuy, mine: loadMine, sell: loadSell, market: () => { loadMarketSum(); return loadMarket(); }, hist: () => { loadIndex(); return loadHist(); }, routes: loadRoutesPage, arb: loadArb, sim: loadSim, trades: loadTrades, watch: loadWatch, port: loadPort, weekly: loadWeekly };
 let tab = "market";
 function go(t) {
   tab = t;
