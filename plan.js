@@ -112,7 +112,44 @@
     if (!lines.length && list.length) { const p = list[0]; lines.push(p); left = Math.round((budget - p.best_price) * 100) / 100; }
     return { lines, spent: Math.round((budget - left) * 100) / 100, left };
   }
-  g.CS2Plan = { planBudget, spike, timing, buildInventory, monthlyTax, lastBusinessDay };
+
+  // "Criar inventário": market names → one entry per skin with the price of each wear
+  const WEAR_CODE = { "Factory New": "FN", "Minimal Wear": "MW", "Field-Tested": "FT", "Well-Worn": "WW", "Battle-Scarred": "BS" };
+  const WEAR_ORDER = ["FN", "MW", "FT", "WW", "BS"];
+  /** "★ StatTrak™ Karambit | Doppler (Factory New)" → {star, variant:"st", base:"Karambit | Doppler", wear:"FN"} */
+  function parseSkin(name) {
+    const m = /^(★ )?(StatTrak™ |Souvenir )?(.+?)(?: \((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\))?$/.exec(String(name ?? "").trim());
+    if (!m) return null;
+    const variant = m[2] === "StatTrak™ " ? "st" : m[2] === "Souvenir " ? "souv" : "normal";
+    const base = m[3], i = base.indexOf(" | ");
+    return { star: !!m[1], variant, base, weapon: i >= 0 ? base.slice(0, i) : base, finish: i >= 0 ? base.slice(i + 3) : "Sem pintura", wear: m[4] ? WEAR_CODE[m[4]] : null };
+  }
+  /**
+   * @param {Array<{item_id:number, market_hash_name:string, best_price:number, best_market:string, image?:string}>} rows
+   * @param {{variant?:"normal"|"st"|"souv", max?:number}} opts
+   * @returns {Array<{base:string, finish:string, min:number, wears:Object<string,{price,market,item_id,name,image}>}>} cheapest first
+   */
+  function groupSkins(rows, opts = {}) {
+    const want = opts.variant ?? "normal", max = Number.isFinite(opts.max) ? opts.max : Infinity, by = new Map();
+    for (const r of rows ?? []) {
+      const p = parseSkin(r?.market_hash_name), price = Number(r?.best_price);
+      if (!p || p.variant !== want || !(price > 0)) continue;
+      const k = p.base, g = by.get(k) ?? { base: k, finish: p.finish, star: p.star, image: r.image ?? null, wears: {} };
+      const w = p.wear ?? "—", cur = g.wears[w];
+      if (!cur || price < cur.price) g.wears[w] = { price: cents(price), market: r.best_market, item_id: r.item_id, name: r.market_hash_name, image: r.image ?? null };
+      if (!g.image && r.image) g.image = r.image;
+      by.set(k, g);
+    }
+    return [...by.values()].map((g) => ({ ...g, min: Math.min(...Object.values(g.wears).map((w) => w.price)) }))
+      .filter((g) => g.min <= max).sort((a, b) => a.min - b.min || a.base.localeCompare(b.base));
+  }
+  /** picks: {slot: {price}} → totals against the budget */
+  function invTotals(picks, budget) {
+    const used = cents(Object.values(picks ?? {}).reduce((t, p) => t + (Number(p?.price) || 0), 0));
+    const b = Number(budget) > 0 ? Number(budget) : 0;
+    return { used, left: cents(b - used), pct: b ? Math.min(100, Math.round((used / b) * 1000) / 10) : 0, over: used > b + 1e-9 };
+  }
+  g.CS2Plan = { planBudget, spike, timing, buildInventory, monthlyTax, lastBusinessDay, parseSkin, groupSkins, invTotals, WEAR_ORDER };
 
   // ---------- Lucro real por mês + imposto (ganho de capital, pessoa física) ----------
   // Regra usada: vendas do mês até o limite (R$ 35 mil, Lei 9.250 art. 22) → isento; acima → 15% sobre o lucro positivo

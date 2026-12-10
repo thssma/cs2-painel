@@ -180,6 +180,54 @@ button.btn.sm{min-height:32px;min-width:32px;padding:4px 8px;font-size:15px}butt
 .rangebar{position:relative;display:inline-block;width:90px;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--up),var(--warn),var(--down));vertical-align:middle}.rangebar i{position:absolute;top:-3px;width:4px;height:14px;margin-left:-2px;border-radius:2px;background:var(--ink)}
 #histRows tr{cursor:pointer}
 @media(max-width:600px){h1{font-size:26px}.kpi b{font-size:24px}}
+
+/* ---- v3 visual: money strip, bottom nav, neutral chips, skeleton, toast, inventory builder ---- */
+body{font-variant-numeric:tabular-nums}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.s-chips button.on{background:var(--ink);color:var(--panel);border-color:var(--ink);font-weight:600}
+@media(pointer:coarse){.s-chips button{min-height:44px}}
+nav#tabs i svg{width:20px;height:20px;display:block;margin:auto}
+.money{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding-top:12px;width:min(1120px,calc(100% - 2*max(3vw,14px)));margin:0 auto}
+.money div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.money small{display:block;color:var(--mute);font-size:12.5px}.money b{display:block;font:700 26px/1.15 "Barlow Condensed",Inter,sans-serif}
+.money i{display:block;height:4px;border-radius:99px;background:var(--line);margin-top:6px}.money i b{height:4px;border-radius:99px;background:var(--up)}
+@media(max-width:760px){.money{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.money b{font-size:22px}}
+.up{color:var(--up)}.dn{color:var(--down)}
+body:not(.ro) #authBox #owner,body:not(.ro) #authBox label[for=owner]{display:none}
+.bnav{display:none}
+@media(max-width:760px){
+  .bnav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:35;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  .bnav button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:60px;color:var(--mute);font-size:11px}
+  .bnav button.on{color:var(--acc);font-weight:600}.bnav svg{width:22px;height:22px}
+  body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+  header{padding:10px 14px;gap:8px}h1{font-size:22px}h1 em{display:none}#authBox label{display:none}#owner{width:120px}
+  #authBox{flex-wrap:nowrap;gap:6px;margin-left:auto}#updated{font-size:12px}#modeBtn{padding:0 10px;font-size:13px}
+}
+.themeBtn{all:unset;cursor:pointer;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);display:grid;place-content:center}.themeBtn:hover{border-color:var(--acc)}.themeBtn svg{width:20px;height:20px}
+.skel{border-radius:12px;background:linear-gradient(90deg,var(--line) 0%,color-mix(in srgb,var(--line) 55%,var(--panel)) 50%,var(--line) 100%);background-size:200% 100%;animation:sk 1.2s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}@media(prefers-reduced-motion:reduce){.skel{animation:none}}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:60;background:var(--ink);color:var(--panel);border-radius:12px;padding:12px 16px;font-weight:600;transition:.2s;max-width:90vw}
+#toast.on{opacity:1;transform:translate(-50%,0)}@media(max-width:760px){#toast{bottom:84px}}
+.iv-top{gap:10px}.iv-bud label{font-size:12.5px;color:var(--mute)}
+.iv-in{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:0 6px 0 12px;min-height:52px;margin-top:4px}
+.iv-in span{color:var(--mute);font-weight:600}.iv-in input{all:unset;flex:1;font:700 28px "Barlow Condensed",Inter,sans-serif;min-width:0}.iv-in .s-go{min-height:40px}
+.iv-bar>div{display:flex;justify-content:space-between;font-size:13.5px}.iv-bar i{display:block;height:6px;border-radius:99px;background:var(--line);margin-top:6px}.iv-bar i b{display:block;height:6px;border-radius:99px;background:var(--up)}
+.iv-groups{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.iv-groups button{flex:none}
+.iv-weaps{display:flex;flex-wrap:wrap;gap:6px}.iv-weaps button{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--mute);font-size:13px;cursor:pointer}
+.iv-weaps button.on{border-color:var(--acc);color:var(--ink);font-weight:600;background:var(--panel)}
+.iv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:10px}
+.iv-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}.iv-card.sel{border:2px solid var(--up)}
+.iv-row1{display:flex;gap:10px;align-items:center}.iv-row1 b{display:block;line-height:1.3}.iv-row1 small{color:var(--mute);font-size:12px}
+.iv-pic{flex:none;width:72px;height:54px;border-radius:8px;background:radial-gradient(ellipse at 50% 60%,color-mix(in srgb,var(--line) 70%,var(--panel)),var(--bg) 75%);display:grid;place-items:center;overflow:hidden}.iv-pic img,.iv-pic .s-ph{max-width:100%;max-height:100%;width:auto;height:auto}
+.iv-price{font:700 22px "Barlow Condensed",Inter,sans-serif}
+.iv-wears{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.iv-w{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:6px 0;border-radius:8px;border:1px solid var(--line);display:flex;flex-direction:column;min-height:44px;justify-content:center}
+.iv-w b{font-size:12px}.iv-w small{font-size:10.5px;color:var(--mute)}.iv-w.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}.iv-w.on small{color:inherit}
+.iv-w.over{opacity:.5}.iv-w.na{opacity:.3;cursor:default}
+.iv-cta{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;min-height:44px;line-height:44px;border-radius:10px;font-weight:700;background:var(--acc);color:#16100a}
+.iv-cta.on{background:color-mix(in srgb,var(--up) 18%,transparent);color:var(--up)}.iv-cta.off{background:transparent;border:1px solid var(--line);color:var(--mute);cursor:default}
+.iv-picks{gap:0;padding:4px 12px}.iv-pk{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.iv-pk small{display:block;color:var(--mute);font-size:12px}.iv-pk b{display:block}
+.iv-pk .iv-pic{width:52px;height:40px}.iv-total{font-weight:700;justify-content:space-between;border-bottom:0}.iv-picks .s-go{margin:4px 0 10px}
+.iv-x{all:unset;cursor:pointer;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;flex:none}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js"></script>
@@ -192,38 +240,42 @@ button.btn.sm{min-height:32px;min-width:32px;padding:4px 8px;font-size:15px}butt
   <form id="authBox" class="bar" style="margin:0" autocomplete="off">
     <label class="muted" for="owner">Seu nome</label><input id="owner" maxlength="40" placeholder="ex.: Matheus" style="width:150px">
     <span id="authState" class="muted"></span>
+    <button type="button" class="themeBtn" id="themeBtn" aria-label="Alternar tema claro ou escuro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
     <button type="button" class="btn" id="modeBtn" title="Alternar entre o modo simples e o avançado">Modo avançado</button>
   </form>
 </header>
+<section class="money" id="money" hidden aria-label="Resumo do dinheiro"></section>
 <section class="kpis" id="kpis"></section>
+<nav class="bnav" id="bnav" aria-label="Navegação principal"><button type="button" data-bgo="hoje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Revender</button><button type="button" data-bgo="inv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Inventário</button><button type="button" data-bgo="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg>Minhas skins</button><button type="button" data-bgo="market"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg>Mercado</button><button type="button" data-bgo="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg>Ajustes</button></nav>
+<div id="toast" role="status" aria-live="polite"></div>
 <div class="scrim" id="scrim" hidden></div>
 <nav id="tabs" aria-label="Seções">
   <div class="nav-h"><b>Menu</b><button type="button" class="btn" id="navClose" aria-label="Fechar menu">✕</button></div>
   <small>Início</small>
-  <button data-tab="hoje"><i>💰</i>Revender</button>
-  <button data-tab="inv"><i>🎒</i>Criar inventário</button>
+  <button data-tab="hoje"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></i>Revender</button>
+  <button data-tab="inv"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></i>Criar inventário</button>
   <small>Mercado</small>
-  <button data-tab="market" class="on"><i>📈</i>Mercado</button>
-  <button data-tab="hist" class="adv"><i>📊</i>Tendências</button>
+  <button data-tab="market" class="on"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg></i>Mercado</button>
+  <button data-tab="hist" class="adv"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="20" x2="6" y2="12"/><line x1="12" y1="20" x2="12" y2="5"/><line x1="18" y1="20" x2="18" y2="9"/></svg></i>Tendências</button>
   <small class="adv">Comprar e vender</small>
-  <button data-tab="routes" class="adv"><i>🔀</i>Rotas</button>
-  <button data-tab="arb" class="adv"><i>💰</i>Arbitragem</button>
-  <button data-tab="sim" class="adv"><i>🧮</i>Simulador</button>
+  <button data-tab="routes" class="adv"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg></i>Rotas</button>
+  <button data-tab="arb" class="adv"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M15.5 9.5A6 6 0 1 1 9.5 15.5"/></svg></i>Arbitragem</button>
+  <button data-tab="sim" class="adv"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8" y2="11.01"/><line x1="12" y1="11" x2="12" y2="11.01"/><line x1="16" y1="11" x2="16" y2="11.01"/><line x1="8" y1="15" x2="8" y2="15.01"/><line x1="12" y1="15" x2="12" y2="15.01"/><line x1="16" y1="15" x2="16" y2="18"/></svg></i>Simulador</button>
   <small>Meu espaço</small>
-  <button data-tab="watch" class="adv"><i>👁</i>Watchlist</button>
-  <button data-tab="mine" class="simp"><i>🎒</i>Minhas skins</button>
-  <button data-tab="setup" class="simp"><i>⚙</i>Ajustes</button>
-  <button data-tab="port" class="adv"><i>🎒</i>Carteira</button>
-  <button data-tab="trades" class="adv"><i>🧾</i>Operações</button>
-  <button data-tab="weekly" class="adv"><i>🎬</i>Conteúdo semanal</button>
+  <button data-tab="watch" class="adv"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></i>Watchlist</button>
+  <button data-tab="mine" class="simp"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg></i>Minhas skins</button>
+  <button data-tab="setup" class="simp"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg></i>Ajustes</button>
+  <button data-tab="port" class="adv"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M16 13h2"/><path d="M2 10h20"/></svg></i>Carteira</button>
+  <button data-tab="trades" class="adv"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="12" x2="15" y2="12"/></svg></i>Operações</button>
+  <button data-tab="weekly" class="adv"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><line x1="2" y1="12" x2="22" y2="12"/></svg></i>Conteúdo semanal</button>
 </nav>
 <main>
-  <section data-panel="hoje" hidden><div class="s-wrap" id="hojeBox"><div class="card empty">Carregando…</div></div></section>
-  <section data-panel="inv" hidden><div class="inv-wrap" id="invBox"><div class="card empty">Carregando…</div></div></section>
-  <section data-panel="mine" hidden><div class="s-wrap" id="mineBox"><div class="card empty">Carregando…</div></div></section>
-  <section data-panel="sell" hidden><div class="s-wrap" id="sellBox"><div class="card empty">Carregando…</div></div></section>
-  <section data-panel="setup" hidden><div class="s-wrap" id="setupBox"><div class="card empty">Carregando…</div></div></section>
-  <section data-panel="buy" hidden><div class="s-wrap" id="buyBox"><div class="card empty">Carregando…</div></div></section>
+  <section data-panel="hoje" hidden><div class="s-wrap" id="hojeBox"><div class="skel" style="height:120px"></div><div class="skel" style="height:220px"></div></div></section>
+  <section data-panel="inv" hidden><div class="inv-wrap" id="invBox"><div class="skel" style="height:120px"></div><div class="skel" style="height:220px"></div></div></section>
+  <section data-panel="mine" hidden><div class="s-wrap" id="mineBox"><div class="skel" style="height:120px"></div><div class="skel" style="height:220px"></div></div></section>
+  <section data-panel="sell" hidden><div class="s-wrap" id="sellBox"><div class="skel" style="height:120px"></div><div class="skel" style="height:220px"></div></div></section>
+  <section data-panel="setup" hidden><div class="s-wrap" id="setupBox"><div class="skel" style="height:120px"></div><div class="skel" style="height:220px"></div></div></section>
+  <section data-panel="buy" hidden><div class="s-wrap" id="buyBox"><div class="skel" style="height:120px"></div><div class="skel" style="height:220px"></div></div></section>
   <section data-panel="market">
     <form class="bar" id="filters">
       <input id="q" type="search" placeholder="Buscar skin (ex.: AK-47 Redline)" style="flex:1 1 240px">
@@ -340,9 +392,10 @@ const profileKey = (v) => { const m = String(v).match(/steamcommunity\.com\/(id|
 let PROFILE = "";
 try { $("owner").value = localStorage.getItem("cs2owner") ?? ""; PROFILE = localStorage.getItem("cs2profile") ?? ""; } catch {}
 function renderAuth() {
+  setTimeout(() => loadMoney(true), 0);
   document.body.classList.toggle("ro", !getOwner());
   $("authState").className = "up";
-  $("authState").innerHTML = getOwner() ? `🔓 <button type="button" class="btn sm" id="logoutBtn" title="Sair">Sair</button>` : "";
+  $("authState").innerHTML = getOwner() ? `<b class="who">${esc(getOwner())}</b> <button type="button" class="btn sm" id="logoutBtn" title="Sair">Sair</button>` : "";
 }
 function requireLogin() { return !getOwner(); }
 async function tryLogin() {
@@ -1126,8 +1179,37 @@ function applyMode() {
 $("modeBtn").addEventListener("click", () => {
   MODE = MODE === "simple" ? "adv" : "simple";
   try { localStorage.setItem("cs2mode", MODE); } catch {}
-  applyMode(); go(MODE !== "simple" ? "market" : SETUP_DONE ? "hoje" : "setup");
+  applyMode(); loadMoney(true); go(MODE !== "simple" ? "market" : SETUP_DONE ? "hoje" : "setup");
 });
+// ---- v3: toast, theme, bottom nav, money strip
+let toastT;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2200); }
+(() => { try { const t = localStorage.getItem("cs2theme"); if (t) document.documentElement.dataset.theme = t; } catch {} })();
+$("themeBtn").addEventListener("click", () => {
+  const t = dark() ? "light" : "dark"; document.documentElement.dataset.theme = t; saveLocal("cs2theme", t);
+  toast(t === "light" ? "Tema claro" : "Tema escuro"); if (["hist", "market"].includes(tab)) loaders[tab]();
+});
+$("bnav").addEventListener("click", (e) => { const b = e.target.closest("[data-bgo]"); if (b) go(b.dataset.bgo); });
+const BNAV_OF = { buy: "hoje", sell: "mine" };
+function markBnav(t) { const k = BNAV_OF[t] ?? t; document.querySelectorAll("#bnav button").forEach((b) => { const on = b.dataset.bgo === k; b.classList.toggle("on", on); b.toggleAttribute("aria-current", on); }); }
+let moneyAt = 0;
+async function loadMoney(force) {
+  const box = $("money");
+  if (!getOwner() || MODE !== "simple") { box.hidden = true; return; }
+  if (!force && Date.now() - moneyAt < 60000) return;
+  moneyAt = Date.now();
+  const [{ data }, fees] = await Promise.all([sb.from("v_trades").select("buy_price,buy_source,qty,sold_at,sell_price,realized_profit").eq("owner", getOwner()).limit(1000), getFees()]);
+  const rows = data ?? [], open = rows.filter((t) => !t.sold_at);
+  const inSkins = open.reduce((a, t) => a + t.buy_price * Math.max(1, Number(t.qty) || 1) * (1 + (fees[t.buy_source]?.buy_friction ?? 0)), 0);
+  const pp = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit" }).formatToParts(new Date()), key = `${pp.find((x) => x.type === "year").value}-${pp.find((x) => x.type === "month").value}`;
+  const m = CS2Plan.monthlyTax(rows).find((x) => x.month === key) ?? { sales: 0, profit: 0 };
+  const LIM = 35000, p = Math.min(100, (m.sales / LIM) * 100);
+  box.innerHTML = `<div><small>Livre para investir</small><b class="num">${BUDGET ? brl(Math.max(0, BUDGET - inSkins)) : "—"}</b></div>
+    <div><small>Em skins</small><b class="num">${brl(inSkins)}</b></div>
+    <div><small>Lucro do mês</small><b class="num ${m.profit > 0 ? "up" : m.profit < 0 ? "dn" : ""}">${m.profit > 0 ? "+" : ""}${brl(m.profit)}</b></div>
+    <div><small>Vendido no mês · isento até R$ 35 mil</small><b class="num">${brl(m.sales)}</b><i><b style="width:${Math.max(p, m.sales ? 1 : 0)}%;${m.sales > 28000 ? "background:var(--warn)" : ""}"></b></i></div>`;
+  box.hidden = false;
+}
 function marketUrl(market, name) {
   const q = encodeURIComponent(name);
   return ({ skinport: `https://skinport.com/market?search=${q}`, buff163: `https://buff.163.com/market/csgo#tab=selling&page_num=1&search=${q}`,
@@ -1172,50 +1254,92 @@ const KIND_WEAPONS = { rifle: ["AK-47", "M4A4", "M4A1-S", "FAMAS", "Galil AR", "
   smg: ["MAC-10", "MP9", "MP7", "MP5-SD", "UMP-45", "P90", "PP-Bizon"], heavy: ["Nova", "XM1014", "Sawed-Off", "MAG-7", "M249", "Negev"],
   knife: ["Karambit", "Butterfly Knife", "M9 Bayonet", "Bayonet", "Talon Knife", "Skeleton Knife", "Flip Knife", "Stiletto Knife", "Ursus Knife", "Huntsman Knife", "Falchion Knife", "Bowie Knife", "Gut Knife", "Navaja Knife", "Shadow Daggers", "Classic Knife", "Nomad Knife", "Paracord Knife", "Survival Knife", "Kukri Knife"],
   gloves: ["Sport Gloves", "Specialist Gloves", "Driver Gloves", "Moto Gloves", "Hand Wraps", "Hydra Gloves", "Bloodhound Gloves", "Broken Fang Gloves"], agent: [] };
-let KEEP = (() => { try { const v = JSON.parse(localStorage.getItem("cs2keep")); return { budget: +v?.budget || 0, count: [3, 5, 8, 12].includes(+v?.count) ? +v.count : 5, kinds: Array.isArray(v?.kinds) ? v.kinds : [], weapons: Array.isArray(v?.weapons) ? v.weapons : [] }; } catch { return { budget: 0, count: 5, kinds: [], weapons: [] }; } })();
-const saveKeep = () => saveLocal("cs2keep", JSON.stringify(KEEP));
+// "Criar inventário": you pick one skin (and its wear) per weapon until the budget runs out.
+// Prices come from collector_scores (cheapest site per item, refreshed every 6 h).
+const INV_GROUPS = [
+  { id: "knife", label: "Facas", slot: "Faca", w: KIND_WEAPONS.knife }, { id: "gloves", label: "Luvas", slot: "Luvas", w: KIND_WEAPONS.gloves },
+  { id: "pistol", label: "Pistolas", w: KIND_WEAPONS.pistol.filter((w) => w !== "Zeus x27") }, { id: "smg", label: "SMGs", w: KIND_WEAPONS.smg },
+  { id: "rifle", label: "Rifles", w: [...KIND_WEAPONS.rifle, ...KIND_WEAPONS.sniper] }, { id: "heavy", label: "Pesadas", w: KIND_WEAPONS.heavy }];
+const IV_WEAR = { FN: "Nova de Fábrica", MW: "Pouco Usada", FT: "Testada em Campo", WW: "Bem Desgastada", BS: "Veterana de Guerra", "—": "Sem desgaste" };
+const VARIANTS = [["normal", "Normal"], ["st", "StatTrak™"], ["souv", "Souvenir"]];
+const slotOf = (weapon) => INV_GROUPS.find((g) => g.slot && g.w.includes(weapon))?.slot ?? weapon;
+let KEEP = (() => {
+  const d = { budget: 0, variant: "normal", group: "rifle", weapon: "AK-47", picks: {}, wear: {} };
+  try { const v = JSON.parse(localStorage.getItem("cs2keep2")) ?? {}; return { ...d, ...v, budget: +v.budget || 0, picks: v.picks && typeof v.picks === "object" ? v.picks : {}, wear: v.wear && typeof v.wear === "object" ? v.wear : {} }; } catch { return d; }
+})();
+const saveKeep = () => { const { budget, variant, group, weapon, picks, wear } = KEEP; saveLocal("cs2keep2", JSON.stringify({ budget, variant, group, weapon, picks, wear })); };
+const invCache = new Map();   // weapon → rows (all prices; filtered on screen)
+async function invRows(weapon) {
+  if (invCache.has(weapon)) return invCache.get(weapon);
+  const { data, error } = await sb.from("collector_scores").select("item_id,market_hash_name,best_price,best_market,image,score").eq("weapon", weapon).gt("best_price", 0).order("best_price").limit(1000);
+  if (error) throw error;
+  invCache.set(weapon, data ?? []); return data ?? [];
+}
 async function loadKeep() {
-  const box = $("invBox");
-  const budget = KEEP.budget || 0;
-  const weaps = KEEP.kinds.flatMap((k) => KIND_WEAPONS[k] ?? []);
-  const chips = (label, items, sel, attr) => `<div class="inv-row"><small>${label}</small><div class="s-chips">${items.map(([v, l]) => `<button type="button" ${attr}="${esc(v)}" class="${sel.includes(v) ? "on" : ""}" aria-pressed="${sel.includes(v)}">${esc(l)}</button>`).join("")}</div></div>`;
-  const form = `<div class="s-card inv-ctl">
-    <form class="inv-row" data-keep><small>Valor</small><div class="s-row" style="gap:8px"><input id="kb" name="v" class="s-in" type="number" min="1" step="1" value="${budget || ""}" placeholder="R$ 300" required aria-label="Quanto investir em reais" style="max-width:150px"><button class="s-go" style="min-height:44px">Montar</button></div></form>
-    ${chips("Skins", [3, 5, 8, 12].map((n) => [String(n), String(n)]), [String(KEEP.count)], "data-count")}
-    ${chips("Tipos", KINDS, KEEP.kinds, "data-kind")}
-    ${weaps.length ? chips("Armas", weaps.map((w) => [w, w]), KEEP.weapons, "data-weap") : ""}</div>`;
-  const head = `<h2 class="s-h" style="font-size:28px;margin:0">Criar inventário</h2>`;
-  if (!budget) { box.innerHTML = head + form; return; }
-  box.innerHTML = head + form + `<div class="card empty">Montando…</div>`;
-  const pMin = Math.round((budget / (KEEP.count * 2.5)) * 100) / 100;
-  const { data, error } = await sb.rpc("collector_picks", { p_max: budget, p_kinds: KEEP.kinds, p_weapons: KEEP.weapons.filter((w) => weaps.includes(w)), p_limit: 200, p_min: pMin });
-  if (error) { box.innerHTML = head + form + `<div class="card empty err">${esc(error.message)}</div>`; return; }
-  const inv = CS2Plan.buildInventory(data ?? [], budget, { count: KEEP.count }), inSet = new Set(inv.lines.map((l) => l.item_id));
-  const others = (data ?? []).filter((p) => !inSet.has(p.item_id)).slice(0, 8);
-  const card = (p) => {
-    const u = marketUrl(p.best_market, p.market_hash_name), off = p.median_price > 0 ? Math.round((1 - p.best_price / p.median_price) * 100) : 0;
-    const tags = (p.reasons ?? []).filter((r) => !/caindo|caro|sem hist/.test(r)).slice(0, 2), warn = (p.reasons ?? []).find((r) => /caindo|caro|sem hist/.test(r));
-    const c = p.score >= 75 ? "ok" : p.score >= 60 ? "at" : "no";
-    return `<article class="op ${c}">
-      <div class="op-pic" style="height:130px">${pic(p.market_hash_name, true)}<span class="s-sem ${c}" title="Nota do momento de compra">● nota ${Math.round(p.score)}</span></div>
-      <div class="op-body" style="gap:8px">
-        <span class="op-name">${esc(p.market_hash_name)}</span>
-        <div class="op-profit" style="gap:6px"><b style="color:var(--ink);font-size:26px">${brl(p.best_price)}</b>${off >= 2 ? `<span>−${off}% da média</span>` : ""}<small>${esc(p.best_market)}</small></div>
-        <div class="inv-tags">${tags.map((t) => `<span>${esc(t)}</span>`).join("")}${warn ? `<span class="w">${esc(warn)}</span>` : ""}</div>
-        ${u ? `<a class="s-go2" style="min-height:42px" href="${esc(u)}" target="_blank" rel="noopener">Abrir na ${esc(p.best_market)}</a>` : ""}</div></article>`;
+  const box = $("invBox"), budget = KEEP.budget || 0;
+  const g = INV_GROUPS.find((x) => x.id === KEEP.group) ?? INV_GROUPS[4];
+  if (!g.w.includes(KEEP.weapon)) KEEP.weapon = g.w[0];
+  const tot = CS2Plan.invTotals(KEEP.picks, budget), slot = slotOf(KEEP.weapon), cur = KEEP.picks[slot];
+  const room = tot.left + (cur?.price ?? 0);
+  const quick = [300, 500, 1000, 2000].map((v) => `<button type="button" data-ibud="${v}" class="${budget === v ? "on" : ""}" aria-pressed="${budget === v}">R$ ${v}</button>`).join("");
+  const head = `<h2 class="s-h" style="font-size:28px;margin:0">Criar inventário</h2>
+    <div class="s-card iv-top">
+      <form class="iv-bud" data-keep><label for="kb">Quanto quer gastar</label><div class="iv-in"><span>R$</span><input id="kb" name="v" type="number" min="1" step="1" value="${budget || ""}" placeholder="500" required inputmode="numeric"><button class="s-go">OK</button></div></form>
+      <div class="s-chips">${quick}</div>
+      ${budget ? `<div class="iv-bar"><div><span>Usado <b>${brl(tot.used)}</b></span><span class="${tot.over ? "dn" : "up"}">Sobra <b>${brl(tot.left)}</b></span></div><i><b style="width:${tot.pct}%"></b></i></div>` : ""}
+    </div>`;
+  if (!budget) { box.innerHTML = head + `<div class="card empty">Diga quanto quer gastar e escolha uma skin por arma.</div>`; return; }
+  const groups = `<div class="s-chips iv-groups" role="tablist">${INV_GROUPS.map((x) => { const n = x.slot ? (KEEP.picks[x.slot] ? 1 : 0) : x.w.filter((w) => KEEP.picks[w]).length; return `<button type="button" role="tab" data-igrp="${x.id}" class="${x.id === g.id ? "on" : ""}" aria-selected="${x.id === g.id}">${x.label}${n ? ` · ${n}` : ""}</button>`; }).join("")}</div>`;
+  const weaps = `<div class="iv-weaps" role="tablist">${g.w.map((w) => `<button type="button" role="tab" data-iwp="${esc(w)}" class="${w === KEEP.weapon ? "on" : ""}" aria-selected="${w === KEEP.weapon}">${!g.slot && KEEP.picks[w] ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--up)" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' : ""}${esc(w)}</button>`).join("")}</div>`;
+  const variants = `<div class="s-chips">${VARIANTS.map(([v, l]) => `<button type="button" data-ivar="${v}" class="${KEEP.variant === v ? "on" : ""}" aria-pressed="${KEEP.variant === v}">${l}</button>`).join("")}</div>`;
+  const list = Object.entries(KEEP.picks);
+  const picksHtml = `<h3 class="s-h" style="margin:6px 0 0">Seu inventário · ${list.length}</h3><div class="s-card iv-picks">${list.length ? list.map(([k, p]) => `<div class="iv-pk"><span class="iv-pic">${pic(p.name)}</span><span style="flex:1;min-width:0"><small>${esc(k)} · ${esc(IV_WEAR[p.wear] ?? p.wear)}</small><b>${esc(p.base)}</b></span><b class="num">${brl(p.price)}</b><button type="button" class="iv-x" data-irm="${esc(k)}" aria-label="Tirar ${esc(p.base)}">✕</button></div>`).join("") + `<div class="iv-pk iv-total"><span>Total</span><b class="num">${brl(tot.used)}</b></div><button type="button" class="s-go" data-iwhere style="width:100%;min-height:48px">Ver onde comprar cada uma</button>` : `<span class="muted" style="padding:10px 0">Nenhuma skin ainda. Escolha nas armas acima.</span>`}</div>
+    <div id="ivWhere"></div>`;
+  box.innerHTML = head + groups + weaps + variants + `<div id="ivList"><div class="iv-grid">${'<div class="skel" style="height:150px"></div>'.repeat(3)}</div></div>` + picksHtml;
+  let rows;
+  try { rows = await invRows(KEEP.weapon); } catch (e) { $("ivList").innerHTML = `<div class="card empty err">${esc(e.message)}</div>`; return; }
+  const skins = CS2Plan.groupSkins(rows, { variant: KEEP.variant, max: budget });
+  const W = CS2Plan.WEAR_ORDER.concat("—");
+  const card = (s) => {
+    const mine = cur && cur.raw === s.base && cur.variant === KEEP.variant ? cur : null;
+    const avail = W.filter((k) => s.wears[k]);
+    const wear = (KEEP.wear[s.base] && s.wears[KEEP.wear[s.base]]) ? KEEP.wear[s.base] : mine?.wear && s.wears[mine.wear] ? mine.wear : avail.sort((a, b) => s.wears[a].price - s.wears[b].price)[0];
+    const it = s.wears[wear], chosen = mine && mine.wear === wear, off = !chosen && it.price > room + 1e-9;
+    const good = rows.find((r) => r.item_id === it.item_id)?.score >= 75;
+    const wb = (k) => { const x = s.wears[k]; if (!x) return `<button type="button" disabled class="iv-w na"><b>${k === "—" ? "—" : k}</b><small>—</small></button>`; const over = x.price > room + 1e-9; return `<button type="button" class="iv-w${k === wear ? " on" : over ? " over" : ""}" data-iwear="${esc(s.base)}" data-k="${k}" aria-pressed="${k === wear}" title="${esc(IV_WEAR[k])}"><b>${k}</b><small>${brl(x.price).replace(/,\d\d$/, "")}</small></button>`; };
+    const wearRow = s.wears["—"] && avail.length === 1 ? "" : `<div class="iv-wears">${CS2Plan.WEAR_ORDER.map(wb).join("")}</div>`;
+    return `<article class="iv-card${chosen ? " sel" : ""}">
+      <div class="iv-row1"><span class="iv-pic">${pic(it.name)}</span><span style="flex:1;min-width:0"><b>${esc(s.base)}</b><small>${good ? '<span class="up">boa hora para comprar</span> · ' : ""}mais barato na ${esc(it.market)}</small></span><b class="iv-price num">${brl(it.price)}</b></div>
+      ${wearRow}
+      <button type="button" class="iv-cta${chosen ? " on" : off ? " off" : ""}" data-ipick="${esc(s.base)}" data-k="${wear}"${off ? " disabled" : ""}>${chosen ? "Escolhida · " + esc(IV_WEAR[wear]) : off ? "Passa do valor" : cur ? "Trocar por esta" : "Escolher"}</button></article>`;
   };
-  box.innerHTML = head + form + (inv.lines.length
-    ? `<div class="inv-sum"><span><small>Sugerido</small><b>${inv.lines.length} skins</b></span><span><small>Total</small><b>${brl(inv.spent)}</b></span><span><small>Sobra</small><b>${brl(inv.left)}</b></span></div>
-       <div class="op-grid">${inv.lines.map(card).join("")}</div>`
-    : `<div class="card empty">Nada cabe nesse valor. Aumente o valor ou marque mais tipos.</div>`)
-    + (others.length ? `<h3 class="s-h" style="margin:4px 0 0">Outras boas opções</h3><div class="op-grid">${others.map(card).join("")}</div>` : "");
+  KEEP._skins = skins;
+  $("ivList").innerHTML = `<small class="muted" style="display:block;margin:2px 0 8px">${esc(KEEP.weapon)} · ${skins.length} skin${skins.length === 1 ? "" : "s"} até ${brl(budget)} · toque no desgaste para ver o preço</small>`
+    + (skins.length ? `<div class="iv-grid">${skins.slice(0, KEEP.more ? 300 : 40).map(card).join("")}</div>${skins.length > 40 && !KEEP.more ? `<button type="button" class="btn" data-imore style="width:100%;margin-top:10px;min-height:44px">Ver mais ${skins.length - 40}</button>` : ""}`
+      : `<div class="card empty">Nenhuma skin de ${esc(KEEP.weapon)} ${KEEP.variant !== "normal" ? VARIANTS.find((v) => v[0] === KEEP.variant)[1] + " " : ""}cabe em ${brl(budget)}.</div>`);
 }
 $("invBox").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-kind],[data-weap],[data-count]"); if (!b) return;
-  const tog = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-  if (b.dataset.count) KEEP.count = +b.dataset.count;
-  if (b.dataset.kind) { KEEP.kinds = tog(KEEP.kinds, b.dataset.kind); const ok = new Set(KEEP.kinds.flatMap((k) => KIND_WEAPONS[k] ?? [])); KEEP.weapons = KEEP.weapons.filter((w) => ok.has(w)); }
-  if (b.dataset.weap) KEEP.weapons = tog(KEEP.weapons, b.dataset.weap);
+  const b = e.target.closest("button"); if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (d.ibud) { KEEP.budget = +d.ibud; }
+  else if (d.igrp) { KEEP.group = d.igrp; KEEP.weapon = INV_GROUPS.find((x) => x.id === d.igrp).w[0]; KEEP.more = false; }
+  else if (d.iwp) { KEEP.weapon = d.iwp; KEEP.more = false; }
+  else if (d.ivar) { KEEP.variant = d.ivar; }
+  else if (d.imore != null) { KEEP.more = true; }
+  else if (d.iwear) { KEEP.wear[d.iwear] = d.k; }
+  else if (d.irm) { delete KEEP.picks[d.irm]; toast("Tirei do inventário"); }
+  else if (d.ipick) {
+    const s = (KEEP._skins ?? []).find((x) => x.base === d.ipick), it = s?.wears[d.k]; if (!it) return;
+    const slot = slotOf(KEEP.weapon), cur = KEEP.picks[slot];
+    if (cur && cur.raw === s.base && cur.wear === d.k && cur.variant === KEEP.variant) { delete KEEP.picks[slot]; }
+    else { KEEP.picks[slot] = { raw: s.base, base: (KEEP.variant === "st" ? "StatTrak™ " : KEEP.variant === "souv" ? "Souvenir " : "") + s.base, variant: KEEP.variant, wear: d.k, price: it.price, market: it.market, name: it.name, item_id: it.item_id }; toast(`Adicionada: ${KEEP.picks[slot].base}`); }
+  }
+  else if (d.iwhere != null) {
+    const list = Object.entries(KEEP.picks);
+    $("ivWhere").innerHTML = `<div class="s-card"><h3 class="s-h">Onde comprar</h3>${list.map(([k, p]) => { const u = marketUrl(p.market, p.name); return `<div class="s-ln" style="gap:10px"><span><small class="muted">${esc(k)}</small><br>${esc(p.name)}</span><span style="display:flex;gap:8px;align-items:center;white-space:nowrap"><b class="num">${brl(p.price)}</b>${u ? `<a class="s-go2" style="min-height:40px;padding:0 12px" href="${esc(u)}" target="_blank" rel="noopener">${esc(p.market)}</a>` : esc(p.market)}</span></div>`; }).join("")}<small class="muted">Preço de até 6 h atrás; confira no site antes de comprar.</small></div>`;
+    $("ivWhere").scrollIntoView({ behavior: "smooth", block: "start" }); return;
+  }
+  else return;
   saveKeep(); loadKeep();
 });
 $("invBox").addEventListener("submit", (e) => {
@@ -1285,7 +1409,7 @@ async function loadHoje() {
         : `<span class="muted">${free < 1 ? "Todo o valor já está em skins. Quando vender, o plano volta." : isFinite(minCost) ? `Nenhuma sugestão cabe em ${brl(free)}. A mais barata hoje custa ${brl(minCost)}.` : "Sem sugestões nos sites marcados agora."}</span>`}</details>`;
   box.innerHTML = `
     <div class="rv-top"><h2 class="s-h" style="font-size:30px">Revender</h2>
-      <div class="rv-meta">${isFinite(fresh) ? `<span class="rv-pill">preços ${ago(fresh)}</span>` : ""}<span class="rv-pill">${ev.e ? `<b>${ev.h}/${ev.e}</b> indicações deram lucro` : "placar de acerto: em breve"}</span><button type="button" class="btn" data-tabgo="setup">⚙</button></div></div>
+      <div class="rv-meta">${isFinite(fresh) ? `<span class="rv-pill">preços ${ago(fresh)}</span>` : ""}<span class="rv-pill">${ev.e ? `<b>${ev.h}/${ev.e}</b> indicações deram lucro` : "placar de acerto: em breve"}</span><button type="button" class="btn" data-tabgo="setup"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg></button></div></div>
     ${ready.length ? `<h3 class="s-h">Hora de vender</h3><div class="rv-sell">${ready.map((t) => { const lp = listed.get(t.market_hash_name)?.brl; return `<div class="rv-sellc"${lp != null ? ' style="border-color:var(--line)"' : ""}>${pic(t.market_hash_name)}<div><b title="${esc(t.market_hash_name)}">${esc(t.market_hash_name)}</b><small class="muted">pagou ${brl(t.buy_price)}${lp != null ? ` · anunciada por ${brl(Number(lp))}` : " · trava acabou"}</small></div>
       ${lp != null ? `<a class="s-go2" style="min-height:40px" href="https://csfloat.com/profile" target="_blank" rel="noopener">Na CSFloat</a>` : `<button type="button" class="s-go" style="min-height:40px" data-sellgo="${t.id}">Vender</button>`}</div>`; }).join("")}</div>` : ""}
     ${locked.length ? `<div class="rv-pill" style="border-radius:12px;padding:8px 12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><span>🔒 <b style="color:var(--ink)">${locked.length} na trava</b> · ${locked.map((t) => `${esc(t.market_hash_name.replace(/ \(.+\)$/, ""))} ${lockAt(t) ? `(${offsite(t) ? "no site, " : ""}${unlockIn(lockAt(t))})` : ""}`).join(" · ")}</span><button type="button" class="btn" data-tabgo="mine">Minhas skins</button></div>` : ""}
@@ -1565,7 +1689,7 @@ function go(t) {
   $("secTitle").textContent = tb ? tb.lastChild.textContent.trim() : t === "buy" ? "Como comprar" : t === "sell" ? "Vender agora" : "";
   if (t === "buy") document.querySelector('#tabs button[data-tab="hoje"]').classList.add("on");
   if (t === "sell") document.querySelector('#tabs button[data-tab="mine"]').classList.add("on");
-  markKpi(); setNav(false); loaders[t]();
+  markKpi(); markBnav(t); setNav(false); loaders[t](); loadMoney();
   if (!NAV.popping) pushNav();
 }
 // ---- Browser/mouse "back": every section, route filter and open skin is a history entry.

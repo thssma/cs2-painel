@@ -1,6 +1,6 @@
 // Service worker: o painel abre offline com os últimos dados da página; preços e login sempre vêm da rede.
 // Só arquivos do próprio site (mesma origem) passam por aqui: Supabase, fontes e CDN ficam de fora.
-const CACHE = "cs2-v1";
+const CACHE = "cs2-v2";
 const SHELL = ["./", "./index.html", "./plan.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
