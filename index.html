@@ -1205,6 +1205,8 @@ $("modeBtn").addEventListener("click", () => {
   try { localStorage.setItem("cs2mode", MODE); } catch {}
   applyMode(); loadMoney(true); go(MODE !== "simple" ? "market" : SETUP_DONE ? "hoje" : "setup");
 });
+// route_gap (048): how much this buy→sell route usually overestimates its margin; profit shown already discounted
+const adjOpp = (o) => { const g = Number(o?.route_gap) || 0; return g > 0 ? { ...o, net_profit: o.net_profit - g * o.buy_cost, margin: o.margin != null ? o.margin - g : o.margin, raw_profit: o.net_profit } : o; };
 // ---- v3: toast, theme, bottom nav, money strip
 let toastT;
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2200); }
@@ -1387,7 +1389,7 @@ async function loadHoje() {
     getOwner() ? sb.from("v_trades").select("id,market_hash_name,buy_price,buy_source,buy_market,sell_market,tradable_after,bought_at,predicted_profit,assetid").eq("owner", getOwner()).is("sold_at", null) : Promise.resolve({ data: [] })]);
   if (error) { box.innerHTML = `<div class="card empty err">${esc(error.message)}</div>`; return; }
   const seen = new Set(), best = [];
-  for (const o of opps ?? []) if (!seen.has(o.item_id)) { seen.add(o.item_id); best.push(o); }
+  for (const o of (opps ?? []).map(adjOpp)) if (!seen.has(o.item_id) && o.net_profit > 0) { seen.add(o.item_id); best.push(o); }
   await loadHist7(best.map((o) => o.item_id));
   const rank = { ok: 0, at: 1, no: 2 };
   best.sort((a, b) => rank[semaforo(a).c] - rank[semaforo(b).c]);   // stable: keeps score order inside each group
@@ -1425,6 +1427,7 @@ async function loadHoje() {
         <div class="op-route"><div><small>Compra · ${esc(o.buy_market)}</small><b>${brl(o.buy_price)}</b></div><span class="op-arrow" aria-hidden="true">→</span>
           <div><small>Venda · ${esc(o.sell_market)} ~7d</small><b>${brl(o.exit_price)}</b></div></div>
         <div class="op-profit"><b>+${brl(o.net_profit)}</b>${o.margin != null ? `<span>${pct(o.margin)}</span>` : ""}<small>até ${maxQty(o)} un.</small></div>
+        ${o.route_gap > 0.004 ? `<small class="muted" style="margin-top:-6px">já descontado o erro médio desta rota (−${String(Math.round(o.route_gap * 1000) / 10).replace(".", ",")} pts)</small>` : ""}
         ${(() => { const a = accBy[`${o.buy_source}-${o.sell_source}`], f = fees[o.sell_source], d = 7 + 1 + (Number(f?.payout_delay_days) || 0);
           const ch = a?.evaluated >= 5 ? `<b>${Math.round((a.hits / a.evaluated) * 100)}%</b><small>${a.hits} de ${a.evaluated} deram lucro</small>` : `<b class="muted">—</b><small>poucos dados nesta rota</small>`;
           return `<div class="op-facts"><div><small>Chance de lucro</small>${ch}</div><div><small>Dinheiro de volta</small><b>~${d} dias</b><small>7 de trava + venda${f?.payout_delay_days ? ` + ${f.payout_delay_days} de saque` : ""}</small></div></div>`; })()}
@@ -1539,7 +1542,8 @@ async function loadBuy() {
   const [item, bs, ss] = String(BUY_KEY ?? "").split("-").map(Number);
   const back = `<button type="button" class="s-go2" data-back style="align-self:flex-start;min-height:44px">‹ Voltar</button>`;
   if (!item) { box.innerHTML = back + `<div class="s-card">Escolha uma compra na tela Hoje.</div>`; return; }
-  const { data: o } = await sb.from("opportunities").select("*").eq("item_id", item).eq("buy_source", bs).eq("sell_source", ss).maybeSingle();
+  const { data: o0 } = await sb.from("opportunities").select("*").eq("item_id", item).eq("buy_source", bs).eq("sell_source", ss).maybeSingle();
+  const o = o0 ? adjOpp(o0) : o0;
   if (!o) { box.innerHTML = back + `<div class="s-card"><b>Essa oportunidade mudou.</b><span class="muted">Os preços foram atualizados e ela não compensa mais. Volte para Hoje e veja as sugestões atuais.</span></div>`; return; }
   await loadHist7([o.item_id]);
   const sm = semaforo(o), limit = o.buy_price * 1.05, url = marketUrl(o.buy_market, o.market_hash_name);
