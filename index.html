@@ -1124,7 +1124,7 @@ function originCell(h) {
   if (h.site_from_trade) return `<span class="muted" title="Site da operação de compra">${esc(h.site)}</span>`;
   const a = h.auto;
   if (a?.site) return `<span title="Automático, pelo histórico da Steam (${esc(a.event ?? "")})">${esc(a.site)}</span>`;
-  if (a?.partner) return `<form class="inline" data-partner="${esc(a.partner)}"><input name="s" list="siteList" maxlength="40" placeholder="qual site?" style="width:120px" aria-label="Site da conta ${esc(a.partner_name || a.partner)}"></form><small class="muted" style="display:block">troca com ${esc(a.partner_name || a.partner)}</small>`;
+  if (a?.partner) return `<form class="inline" data-partner="${esc(a.partner_key || a.partner)}"><input name="s" list="siteList" maxlength="40" placeholder="qual site?" style="width:120px" aria-label="Site da conta ${esc(a.partner_name || a.partner)}"></form><small class="muted" style="display:block">troca com ${esc(a.partner_name || a.partner)}</small>`;
   const target = h.assets?.length ? `data-site-p="${esc(h.assets.join(","))}"` : h.id ? `data-site-h="${h.id}"` : "";
   if (!target) return esc(h.site ?? "—");
   return `<form class="inline" ${target}><input name="s" list="siteList" maxlength="40" value="${esc(h.site ?? "")}" placeholder="—" style="width:120px" aria-label="Site de origem"></form>`;
@@ -1143,7 +1143,7 @@ async function loadPort() {
     sb.from("inventory_protected").select("assetid,item_id,market_hash_name,protected_until,source_site").eq("owner", getOwner())]);
   const [{ data: hs }, { data: og }] = await Promise.all([
     sb.from("holdings").select("id,source_site").eq("owner", getOwner()).not("source_site", "is", null),
-    sb.from("v_item_origin").select("market_hash_name,partner,partner_name,event,site,received_at").eq("owner", getOwner())]);
+    sb.from("v_item_origin").select("market_hash_name,partner,partner_key,partner_name,event,site,received_at").eq("owner", getOwner())]);
   const autoOf = new Map((og ?? []).map((x) => [x.market_hash_name, x]));
   const siteOf = new Map((hs ?? []).map((x) => [x.id, x.source_site]));
   for (const h of data ?? []) h.site = siteOf.get(h.id) ?? null;
