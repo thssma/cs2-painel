@@ -1122,29 +1122,42 @@ async function loadPort() {
       <div class="card empty">Carteira vazia.</div>`;
     return;
   }
-  const [{ data, error }, { data: syn }, { data: tr }] = await Promise.all([
+  const [{ data, error }, { data: syn }, { data: tr }, { data: pv }] = await Promise.all([
     sb.from("v_portfolio").select("*").eq("owner", getOwner()).order("value_now", { ascending: false, nullsFirst: false }),
     sb.from("inventory_sync").select("last_ok,last_try,last_error,items").eq("owner", getOwner()).maybeSingle(),
-    sb.from("v_trades").select("id,item_id,market_hash_name,qty,buy_price,assetid,tradable_after,hold_until,bought_at").eq("owner", getOwner()).is("sold_at", null).limit(1000)]);
+    sb.from("v_trades").select("id,item_id,market_hash_name,qty,buy_price,assetid,tradable_after,hold_until,bought_at").eq("owner", getOwner()).is("sold_at", null).limit(1000),
+    sb.from("inventory_protected").select("assetid,item_id,market_hash_name,protected_until").eq("owner", getOwner())]);
   // Steam hides trade-protected items (7 days after a purchase/trade) from the inventory the sync reads, so they never
   // reach holdings. Open operations cover them: whatever an operation holds beyond what the inventory shows enters here.
   const held = new Map((data ?? []).map((h) => [h.item_id, h.qty]));
   const extra = new Map();
+  // 1) items the Steam tab saw in the protected inventory (context 16), with Steam's own unlock date
+  for (const a of pv ?? []) {
+    const k = a.item_id ?? a.market_hash_name, e = extra.get(k) ?? { item_id: a.item_id, market_hash_name: a.market_hash_name, qty: 0, cost: 0, paidQty: 0, lock: null, steam: true };
+    e.qty += 1; if (a.protected_until && (!e.lock || a.protected_until > e.lock)) e.lock = a.protected_until;
+    extra.set(k, e);
+  }
+  // their price paid comes from open operations of the same skin
+  const prot = new Map([...extra.values()].map((e) => [e.item_id, e.qty]));
   for (const t of tr ?? []) {
     const q = Math.max(1, Number(t.qty) || 1), free = held.get(t.item_id) ?? 0, use = Math.min(free, q);
     held.set(t.item_id, free - use);
-    if (q - use <= 0) continue;
-    const e = extra.get(t.item_id) ?? { item_id: t.item_id, market_hash_name: t.market_hash_name, qty: 0, cost: 0, lock: null };
-    e.qty += q - use; e.cost += (q - use) * (Number(t.buy_price) || 0);
+    let rest = q - use;
+    const pf = prot.get(t.item_id) ?? 0, pu = Math.min(pf, rest);
+    if (pu > 0) { prot.set(t.item_id, pf - pu); const e = extra.get(t.item_id); e.cost += pu * (Number(t.buy_price) || 0); e.paidQty += pu; rest -= pu; }
+    if (rest <= 0) continue;
+    const e = extra.get(t.item_id) ?? { item_id: t.item_id, market_hash_name: t.market_hash_name, qty: 0, cost: 0, paidQty: 0, lock: null };
+    e.qty += rest; e.cost += rest * (Number(t.buy_price) || 0); e.paidQty += rest;
     const l = lockAt(t) ?? (Date.now() - new Date(t.bought_at) < 8 * 864e5 ? new Date(new Date(t.bought_at).getTime() + 7 * 864e5).toISOString() : null);
     if (l && (!e.lock || l > e.lock)) e.lock = l;
     extra.set(t.item_id, e);
   }
   if (extra.size) {
-    const { data: px } = await sb.from("item_trends").select("item_id,price_now").eq("source", 1).in("item_id", [...extra.keys()]);
+    const ids = [...extra.values()].map((e) => e.item_id).filter((x) => x != null);
+    const { data: px } = ids.length ? await sb.from("item_trends").select("item_id,price_now").eq("source", 1).in("item_id", ids) : { data: [] };
     const pm = new Map((px ?? []).map((x) => [x.item_id, x.price_now]));
     for (const e of extra.values()) {
-      const bp = e.cost / e.qty, pn = pm.get(e.item_id) ?? null;
+      const pn = pm.get(e.item_id) ?? null, bp = e.paidQty ? e.cost / e.paidQty : (pn ?? 0);
       (data ?? []).push({ id: null, from_trade: true, item_id: e.item_id, market_hash_name: e.market_hash_name, qty: e.qty, buy_price_brl: Math.round(bp * 100) / 100,
         price_now: pn, value_now: pn != null ? pn * e.qty : null, pnl: pn != null ? (pn - bp) * e.qty : null, pnl_pct: pn != null && bp > 0 ? pn / bp - 1 : null,
         locked_until: e.lock, locked_qty: e.qty, status: null });
