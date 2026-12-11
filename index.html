@@ -1122,6 +1122,9 @@ const SITES = ["CSGO.net", "CSFloat", "CS.MONEY", "LIS-SKINS", "DashSkins", "Mar
 // where the skin came from: typed by the owner (Enter saves); skins from an operation show the site it was bought on
 function originCell(h) {
   if (h.site_from_trade) return `<span class="muted" title="Site da operação de compra">${esc(h.site)}</span>`;
+  const a = h.auto;
+  if (a?.site) return `<span title="Automático, pelo histórico da Steam (${esc(a.event ?? "")})">${esc(a.site)}</span>`;
+  if (a?.partner) return `<form class="inline" data-partner="${esc(a.partner)}"><input name="s" list="siteList" maxlength="40" placeholder="qual site?" style="width:120px" aria-label="Site da conta ${esc(a.partner_name || a.partner)}"></form><small class="muted" style="display:block">troca com ${esc(a.partner_name || a.partner)}</small>`;
   const target = h.assets?.length ? `data-site-p="${esc(h.assets.join(","))}"` : h.id ? `data-site-h="${h.id}"` : "";
   if (!target) return esc(h.site ?? "—");
   return `<form class="inline" ${target}><input name="s" list="siteList" maxlength="40" value="${esc(h.site ?? "")}" placeholder="—" style="width:120px" aria-label="Site de origem"></form>`;
@@ -1138,7 +1141,10 @@ async function loadPort() {
     sb.from("inventory_sync").select("last_ok,last_try,last_error,items").eq("owner", getOwner()).maybeSingle(),
     sb.from("v_trades").select("id,item_id,market_hash_name,qty,buy_price,buy_market,assetid,tradable_after,hold_until,bought_at").eq("owner", getOwner()).is("sold_at", null).limit(1000),
     sb.from("inventory_protected").select("assetid,item_id,market_hash_name,protected_until,source_site").eq("owner", getOwner())]);
-  const { data: hs } = await sb.from("holdings").select("id,source_site").eq("owner", getOwner()).not("source_site", "is", null);
+  const [{ data: hs }, { data: og }] = await Promise.all([
+    sb.from("holdings").select("id,source_site").eq("owner", getOwner()).not("source_site", "is", null),
+    sb.from("v_item_origin").select("market_hash_name,partner,partner_name,event,site,received_at").eq("owner", getOwner())]);
+  const autoOf = new Map((og ?? []).map((x) => [x.market_hash_name, x]));
   const siteOf = new Map((hs ?? []).map((x) => [x.id, x.source_site]));
   for (const h of data ?? []) h.site = siteOf.get(h.id) ?? null;
   // Steam hides trade-protected items (7 days after a purchase/trade) from the inventory the sync reads, so they never
@@ -1177,6 +1183,7 @@ async function loadPort() {
         locked_until: e.lock, locked_qty: e.qty, status: null, assets: e.assets ?? null, site: e.site ?? e.tsite ?? null, site_from_trade: !e.site && !!e.tsite });
     }
   }
+  for (const h of data ?? []) h.auto = h.site ? null : autoOf.get(h.market_hash_name) ?? null;
   const ago = (t) => { if (!t) return "nunca"; const m = Math.round((Date.now() - new Date(t)) / 6e4); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : new Date(t).toLocaleString("pt-BR"); };
   const syncLine = `<div class="bar"><span class="muted">Inventário Steam sincroniza sozinho a cada 30 min · última: ${ago(syn?.last_ok)}${syn?.last_error ? ` · <span class="err">${esc(syn.last_error)}</span>` : ""}</span><button type="button" class="btn" id="syncNow">Atualizar agora</button></div>`;
   const tot = (data ?? []).reduce((a, h) => ({ v: a.v + (h.value_now ?? 0), c: a.c + h.buy_price_brl * h.qty }), { v: 0, c: 0 });
@@ -1198,6 +1205,12 @@ $("portBox").addEventListener("click", async (e) => {
   const id = e.target.dataset.del; if (!id) return; await sb.from("holdings").delete().eq("owner", getOwner()).eq("id", id); loadPort(); });
 $("portBox").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (e.target.dataset.partner) {   // name the site of a Steam account once: every skin from it gets it
+    const v = e.target.s.value.trim().slice(0, 40); if (!v) return;
+    const { error } = await sb.from("trade_partners").upsert({ owner: getOwner(), partner: e.target.dataset.partner, site: v, updated_at: new Date().toISOString() });
+    if (error) e.target.insertAdjacentHTML("beforeend", `<span class="err">${esc(error.message)}</span>`); else { toast(`Essa conta agora é ${v}`); loadPort(); }
+    return;
+  }
   if (e.target.dataset.siteH || e.target.dataset.siteP) {
     const v = e.target.s.value.trim().slice(0, 40) || null;
     const q = e.target.dataset.siteH
