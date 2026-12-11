@@ -1094,7 +1094,8 @@ async function loadIndex() {
 // liquidity: sales per week + traffic-light (≥35 high, 10–34 medium, <10 low)
 const liqWeek = (perDay, est) => { if (perDay == null) return "—"; const w = Math.round(perDay * 7), c = w >= 35 ? "hi" : w >= 10 ? "md" : "lo";
   return `<span class="liq ${c}" title="${w >= 35 ? "Liquidez alta: costuma vender no mesmo dia" : w >= 10 ? "Liquidez média: vende em 1–3 dias" : "Liquidez baixa: pode ficar parada"}${est ? " · estimado pelas vendas da Skinport" : ""}">${num(w)}${est ? "<sup>*</sup>" : ""}</span>`; };
-const unlockIn = (iso) => { if (!iso) return ""; const h = (new Date(iso) - Date.now()) / 36e5; return h <= 0 ? "liberado" : h < 24 ? `libera em ${Math.ceil(h)} h` : `libera em ${Math.ceil(h / 24)} d`; };
+const unlockIn = (iso) => { if (!iso) return ""; const h = (new Date(iso) - Date.now()) / 36e5; if (h <= 0) return "liberado"; if (h < 24) return `libera em ${Math.ceil(h)} h`;
+  const d = Math.floor(h / 24), r = Math.floor(h - d * 24); return `libera em ${d} d${r ? ` ${r} h` : ""}`; };
 const lockTag = (iso, qty) => iso && new Date(iso) > Date.now() ? ` <span class="tag t-baixa_liquidez" title="Trava de troca até ${new Date(iso).toLocaleString("pt-BR")}">🔒 ${qty ? qty + " · " : ""}${unlockIn(iso)}</span>` : "";
 const needLogin = (box) => { $(box).innerHTML = `<div class="card empty">Nenhum item.</div>`; };
 
