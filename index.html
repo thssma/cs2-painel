@@ -1122,9 +1122,34 @@ async function loadPort() {
       <div class="card empty">Carteira vazia.</div>`;
     return;
   }
-  const [{ data, error }, { data: syn }] = await Promise.all([
+  const [{ data, error }, { data: syn }, { data: tr }] = await Promise.all([
     sb.from("v_portfolio").select("*").eq("owner", getOwner()).order("value_now", { ascending: false, nullsFirst: false }),
-    sb.from("inventory_sync").select("last_ok,last_try,last_error,items").eq("owner", getOwner()).maybeSingle()]);
+    sb.from("inventory_sync").select("last_ok,last_try,last_error,items").eq("owner", getOwner()).maybeSingle(),
+    sb.from("v_trades").select("id,item_id,market_hash_name,qty,buy_price,assetid,tradable_after,hold_until,bought_at").eq("owner", getOwner()).is("sold_at", null).limit(1000)]);
+  // Steam hides trade-protected items (7 days after a purchase/trade) from the inventory the sync reads, so they never
+  // reach holdings. Open operations cover them: whatever an operation holds beyond what the inventory shows enters here.
+  const held = new Map((data ?? []).map((h) => [h.item_id, h.qty]));
+  const extra = new Map();
+  for (const t of tr ?? []) {
+    const q = Math.max(1, Number(t.qty) || 1), free = held.get(t.item_id) ?? 0, use = Math.min(free, q);
+    held.set(t.item_id, free - use);
+    if (q - use <= 0) continue;
+    const e = extra.get(t.item_id) ?? { item_id: t.item_id, market_hash_name: t.market_hash_name, qty: 0, cost: 0, lock: null };
+    e.qty += q - use; e.cost += (q - use) * (Number(t.buy_price) || 0);
+    const l = lockAt(t) ?? (Date.now() - new Date(t.bought_at) < 8 * 864e5 ? new Date(new Date(t.bought_at).getTime() + 7 * 864e5).toISOString() : null);
+    if (l && (!e.lock || l > e.lock)) e.lock = l;
+    extra.set(t.item_id, e);
+  }
+  if (extra.size) {
+    const { data: px } = await sb.from("item_trends").select("item_id,price_now").eq("source", 1).in("item_id", [...extra.keys()]);
+    const pm = new Map((px ?? []).map((x) => [x.item_id, x.price_now]));
+    for (const e of extra.values()) {
+      const bp = e.cost / e.qty, pn = pm.get(e.item_id) ?? null;
+      (data ?? []).push({ id: null, from_trade: true, item_id: e.item_id, market_hash_name: e.market_hash_name, qty: e.qty, buy_price_brl: Math.round(bp * 100) / 100,
+        price_now: pn, value_now: pn != null ? pn * e.qty : null, pnl: pn != null ? (pn - bp) * e.qty : null, pnl_pct: pn != null && bp > 0 ? pn / bp - 1 : null,
+        locked_until: e.lock, locked_qty: e.qty, status: null });
+    }
+  }
   const ago = (t) => { if (!t) return "nunca"; const m = Math.round((Date.now() - new Date(t)) / 6e4); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : new Date(t).toLocaleString("pt-BR"); };
   const syncLine = `<div class="bar"><span class="muted">Inventário Steam sincroniza sozinho a cada 30 min · última: ${ago(syn?.last_ok)}${syn?.last_error ? ` · <span class="err">${esc(syn.last_error)}</span>` : ""}</span><button type="button" class="btn" id="syncNow">Atualizar agora</button></div>`;
   const tot = (data ?? []).reduce((a, h) => ({ v: a.v + (h.value_now ?? 0), c: a.c + h.buy_price_brl * h.qty }), { v: 0, c: 0 });
@@ -1132,8 +1157,8 @@ async function loadPort() {
     <div class="kpis" style="padding:0 0 12px"><div class="kpi"><b>${brl(tot.v)}</b><small>Valor atual</small></div><div class="kpi"><b>${brl(tot.c)}</b><small>Custo</small></div><div class="kpi"><b class="${cls(tot.v - tot.c)}">${brl(tot.v - tot.c)}</b><small>Lucro / prejuízo</small></div></div>
     ${syncLine}
     <div class="card"><div class="scroll"><table class="sortable"><thead><tr><th>Skin</th><th class="n">Qtd</th><th class="n">Pago</th><th class="n">Atual</th><th class="n">Valor</th><th class="n">P/L</th><th class="n">P/L %</th><th>Status</th><th class="nosort"></th></tr></thead><tbody>
-    ${data.length ? data.map((h) => `<tr>${nameCell(h.market_hash_name)}<td class="n">${num(h.qty)}${lockTag(h.locked_until, h.locked_qty && h.locked_qty < h.qty ? h.locked_qty : 0)}</td><td class="n"><form class="inline" data-paid="${h.id}"><input name="p" type="number" step="0.01" min="0" value="${h.buy_price_brl}" style="width:96px" aria-label="Preço pago"></form></td><td class="n">${brl(h.price_now)}</td><td class="n">${brl(h.value_now)}</td><td class="n ${cls(h.pnl)}">${brl(h.pnl)}</td><td class="n ${cls(h.pnl_pct)}">${pct(h.pnl_pct)}</td><td>${tag(h.status)}</td><td><button class="btn" data-del="${h.id}">Remover</button></td></tr>`).join("") : `<tr><td colspan="9" class="empty">Carteira vazia. Importe o inventário ou adicione pela aba Mercado.</td></tr>`}
-    </tbody></table></div></div><p class="muted">Itens do inventário entram com o preço da operação ligada a eles ou, sem operação, com o preço atual. Corrija o "Pago" direto na tabela (Enter salva). 🔒 = em trava de troca; você pode usar no jogo, mas ainda não negociar.</p>`;
+    ${data.length ? data.map((h) => `<tr>${nameCell(h.market_hash_name)}<td class="n">${num(h.qty)}${lockTag(h.locked_until, h.locked_qty && h.locked_qty < h.qty ? h.locked_qty : 0)}</td><td class="n">${h.from_trade ? `<span title="Preço da operação; corrija em Operações">${brl(h.buy_price_brl)}</span>` : `<form class="inline" data-paid="${h.id}"><input name="p" type="number" step="0.01" min="0" value="${h.buy_price_brl}" style="width:96px" aria-label="Preço pago"></form>`}</td><td class="n">${brl(h.price_now)}</td><td class="n">${brl(h.value_now)}</td><td class="n ${cls(h.pnl)}">${brl(h.pnl)}</td><td class="n ${cls(h.pnl_pct)}">${pct(h.pnl_pct)}</td><td>${h.from_trade ? `<span class="tag t-baixa_liquidez" title="A Steam esconde itens em proteção de troca do inventário; este vem da sua operação">em proteção</span>` : tag(h.status)}</td><td>${h.from_trade ? "" : `<button class="btn" data-del="${h.id}">Remover</button>`}</td></tr>`).join("") : `<tr><td colspan="9" class="empty">Carteira vazia. Importe o inventário ou adicione pela aba Mercado.</td></tr>`}
+    </tbody></table></div></div><p class="muted">Itens do inventário entram com o preço da operação ligada a eles ou, sem operação, com o preço atual. Corrija o "Pago" direto na tabela (Enter salva). 🔒 = em trava de troca; você pode usar no jogo, mas ainda não negociar. A Steam esconde do inventário os itens em proteção de troca (7 dias depois de comprar ou trocar); esses entram aqui pelas suas operações, marcados "em proteção".</p>`;
 }
 $("portBox").addEventListener("click", async (e) => {
   if (e.target.id === "syncNow") {
