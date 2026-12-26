@@ -4,15 +4,17 @@
 //   • DashSkins every 60 min: instant-sell prices + cheapest real listing of the candidate skins
 // Config: config.json next to this file → {"key": "<import key>", "steamid": "<SteamID64>"}
 // Run: node cs2-reader.mjs   (status in status.json, log on screen)
+// One DashSkins round and exit (home server, hourly timer): node cs2-reader.mjs --dashskins   ("steamid" not needed)
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const DIR = dirname(fileURLToPath(import.meta.url));
+const DIR = process.env.CS2_DIR ?? dirname(fileURLToPath(import.meta.url));
+const ONLY_DASH = process.argv.includes("--dashskins");
 const cfg = JSON.parse(readFileSync(join(DIR, "config.json"), "utf8"));
 const KEY = String(cfg.key ?? ""), SID = String(cfg.steamid ?? "");
 const ENDPOINT = cfg.endpoint ?? "https://eokzepecriqdiqyxgzfj.supabase.co/functions/v1/steam-ingest";
-if (!/^[0-9a-f-]{36}$/.test(KEY) || !/^\d{17}$/.test(SID)) { console.error("config.json: key ou steamid inválido"); process.exit(1); }
+if (!/^[0-9a-f-]{36}$/.test(KEY) || (!ONLY_DASH && !/^\d{17}$/.test(SID))) { console.error("config.json: key ou steamid inválido"); process.exit(1); }
 const UA = { "User-Agent": "cs2-skin-tracker-home-reader/1.0 (uso pessoal)" };
 const status = { started: new Date().toISOString() };
 const save = () => { try { writeFileSync(join(DIR, "status.json"), JSON.stringify(status, null, 2)); } catch {} };
@@ -69,7 +71,7 @@ async function inventory() {
 }
 
 // ---------- DashSkins ----------
-async function dashskins() {
+export async function dashskins() {
   try {
     const r = await fetch("https://dashskins.com.br/api/listing/prices", { headers: UA });
     if (!r.ok) return log("dashskins", { ok: false, erro: `DashSkins HTTP ${r.status}` });
@@ -101,7 +103,10 @@ async function dashskins() {
 
 // ---------- loop (a long sleep cannot drift: each task re-arms after it ends) ----------
 async function every(min, fn) { for (;;) { await fn(); await sleep(min * 60e3); } }
-if (!process.env.CS2_NO_LOOP) {
+if (ONLY_DASH) {
+  await dashskins();
+  process.exit(status.dashskins?.ok ? 0 : 1);   // a failed round shows up as a failed service
+} else if (!process.env.CS2_NO_LOOP) {
   console.log("CS2 leitor de casa ligado. Ctrl+C para parar.");
   every(30, inventory);
   sleep(20e3).then(() => every(60, dashskins));
