@@ -170,13 +170,24 @@
   }
   /** how many skins each variant has under the max (and the filters) → {normal, st, souv} */
   const countVariants = (rows, max, f) => Object.fromEntries(["normal", "st", "souv"].map((variant) => [variant, filterSkins(groupSkins(rows, { variant, max }), f).length]));
-  /** picks: {slot: {price}} → totals against the budget */
+  /** one entry per skin and variant: choosing another skin adds it, choosing another wear of the same skin replaces it */
+  const pickKey = (p) => `${p.variant ?? "normal"}|${p.raw}`;
+  /** saved picks → current format (until 2027-01 they were keyed by weapon, one skin each); broken entries are dropped */
+  function fixPicks(picks) {
+    const out = {};
+    for (const [k, p] of Object.entries(picks && typeof picks === "object" ? picks : {})) {
+      if (!p?.raw || !(Number(p.price) > 0)) continue;
+      const q = { ...p, slot: p.slot ?? k }; out[pickKey(q)] = q;
+    }
+    return out;
+  }
+  /** picks: {key: {price}} → totals against the budget */
   function invTotals(picks, budget) {
     const used = cents(Object.values(picks ?? {}).reduce((t, p) => t + (Number(p?.price) || 0), 0));
     const b = Number(budget) > 0 ? Number(budget) : 0;
     return { used, left: cents(b - used), pct: b ? Math.min(100, Math.round((used / b) * 1000) / 10) : 0, over: used > b + 1e-9 };
   }
-  g.CS2Plan = { planBudget, spike, timing, buildInventory, monthlyTax, lastBusinessDay, parseSkin, groupSkins, filterSkins, parseMoney, COLORS, countVariants, invTotals, WEAR_ORDER };
+  g.CS2Plan = { planBudget, spike, timing, buildInventory, monthlyTax, lastBusinessDay, parseSkin, groupSkins, filterSkins, parseMoney, COLORS, countVariants, pickKey, fixPicks, invTotals, WEAR_ORDER };
 
   // ---------- Lucro real por mês + imposto (ganho de capital, pessoa física) ----------
   // Regra usada: vendas do mês até o limite (R$ 35 mil, Lei 9.250 art. 22) → isento; acima → 15% sobre o lucro positivo

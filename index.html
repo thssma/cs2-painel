@@ -235,6 +235,11 @@ body:not(.ro) #authBox #owner,body:not(.ro) #authBox label[for=owner]{display:no
 .iv-rng label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:0 10px;min-height:40px}.iv-rng label:focus-within{border-color:var(--acc)}
 .iv-rng input{all:unset;width:64px;color:var(--ink);font-weight:600}.iv-rng button{all:unset;cursor:pointer;min-height:40px;display:inline-flex;align-items:center;padding:0 6px;color:var(--ink);text-decoration:underline}
 .iv-rng button[hidden]{display:none}.iv-cols button{display:inline-flex;align-items:center;gap:6px}.iv-cols i{width:14px;height:14px;border-radius:50%;border:1px solid color-mix(in srgb,var(--mute) 60%,transparent);flex:none}
+.iv-scroll{max-height:310px;overflow-y:auto}
+.iv-dock{position:sticky;bottom:10px;z-index:20;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;background:var(--panel);border:2px solid var(--up);border-radius:14px;box-shadow:0 6px 24px #0006}
+.iv-dock .iv-th{display:flex;gap:4px;min-width:0;overflow:hidden}.iv-dock .iv-pic{width:44px;height:33px}.iv-dock .iv-tx{flex:1;min-width:0;line-height:1.3}.iv-dock .iv-tx small{display:block;color:var(--mute);font-size:12px}
+.iv-dock .s-go{min-height:40px;flex:none}body:has(.iv-dock) #toast{bottom:84px}
+@media(max-width:760px){.iv-dock{bottom:calc(66px + env(safe-area-inset-bottom))}.iv-dock .iv-pic:nth-child(n+3){display:none}body:has(.iv-dock) #toast{bottom:146px}}
 /* list sizes: v-big (default), v-small (small cards), v-rows (one thin line per skin) */
 .iv-bar2{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 8px}
 .iv-view{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -259,7 +264,7 @@ body:not(.ro) #authBox #owner,body:not(.ro) #authBox label[for=owner]{display:no
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js"></script>
-<script src="plan.js"></script>
+<script src="plan.js?v=4113818"></script>
 </head>
 <body>
 <header>
@@ -1388,7 +1393,7 @@ const IV_VIEWS = [["big", "Grande"], ["small", "Pequeno"], ["rows", "Linhas"]];
 const slotOf = (weapon) => INV_GROUPS.find((g) => g.slot && g.w.includes(weapon))?.slot ?? weapon;
 let KEEP = (() => {
   const d = { budget: 0, variant: "normal", group: "rifle", weapon: "AK-47", view: "big", picks: {}, wear: {} };
-  try { const v = JSON.parse(localStorage.getItem("cs2keep2")) ?? {}; return { ...d, ...v, budget: +v.budget || 0, picks: v.picks && typeof v.picks === "object" ? v.picks : {}, wear: v.wear && typeof v.wear === "object" ? v.wear : {} }; } catch { return d; }
+  try { const v = JSON.parse(localStorage.getItem("cs2keep2")) ?? {}; return { ...d, ...v, budget: +v.budget || 0, picks: CS2Plan.fixPicks(v.picks), wear: v.wear && typeof v.wear === "object" ? v.wear : {} }; } catch { return d; }
 })();
 const saveKeep = () => { const { budget, variant, group, weapon, view, picks, wear } = KEEP; saveLocal("cs2keep2", JSON.stringify({ budget, variant, group, weapon, view, picks, wear })); };
 let SKIN_COLORS = null;   // colors.json: skin → color letters (tools/skin_colors.py). Missing file = no color filter.
@@ -1404,8 +1409,7 @@ async function loadKeep() {
   const box = $("invBox"), budget = KEEP.budget || 0;
   const g = INV_GROUPS.find((x) => x.id === KEEP.group) ?? INV_GROUPS[4];
   if (!g.w.includes(KEEP.weapon)) KEEP.weapon = g.w[0];
-  const tot = CS2Plan.invTotals(KEEP.picks, budget), slot = slotOf(KEEP.weapon), cur = KEEP.picks[slot];
-  const room = tot.left + (cur?.price ?? 0);
+  const tot = CS2Plan.invTotals(KEEP.picks, budget), list = Object.entries(KEEP.picks), inSlot = (s) => list.filter(([, p]) => p.slot === s).length;
   const quick = [300, 500, 1000, 2000].map((v) => `<button type="button" data-ibud="${v}" class="${budget === v ? "on" : ""}" aria-pressed="${budget === v}">R$ ${v}</button>`).join("");
   const head = `<h2 class="s-h" style="font-size:28px;margin:0">Criar inventário</h2>
     <div class="s-card iv-top">
@@ -1413,16 +1417,16 @@ async function loadKeep() {
       <div class="s-chips">${quick}</div>
       ${budget ? `<div class="iv-bar"><div><span>Usado <b>${brl(tot.used)}</b></span><span class="${tot.over ? "dn" : "up"}">Sobra <b>${brl(tot.left)}</b></span></div><i><b style="width:${tot.pct}%"></b></i></div>` : ""}
     </div>`;
-  if (!budget) { box.innerHTML = head + `<div class="card empty">Diga quanto quer gastar e escolha uma skin por arma.</div>`; return; }
-  const groups = `<div class="s-chips iv-groups" role="tablist">${INV_GROUPS.map((x) => { const n = x.slot ? (KEEP.picks[x.slot] ? 1 : 0) : x.w.filter((w) => KEEP.picks[w]).length; return `<button type="button" role="tab" data-igrp="${x.id}" class="${x.id === g.id ? "on" : ""}" aria-selected="${x.id === g.id}">${x.label}${n ? ` · ${n}` : ""}</button>`; }).join("")}</div>`;
-  const weaps = `<div class="iv-weaps" role="tablist">${g.w.map((w) => `<button type="button" role="tab" data-iwp="${esc(w)}" class="${w === KEEP.weapon ? "on" : ""}" aria-selected="${w === KEEP.weapon}">${!g.slot && KEEP.picks[w] ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--up)" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' : ""}${esc(w)}</button>`).join("")}</div>`;
+  if (!budget) { box.innerHTML = head + `<div class="card empty">Diga quanto quer gastar e escolha as skins.</div>`; return; }
+  const groups = `<div class="s-chips iv-groups" role="tablist">${INV_GROUPS.map((x) => { const n = x.slot ? inSlot(x.slot) : x.w.reduce((t, w) => t + inSlot(w), 0); return `<button type="button" role="tab" data-igrp="${x.id}" class="${x.id === g.id ? "on" : ""}" aria-selected="${x.id === g.id}">${x.label}${n ? ` · ${n}` : ""}</button>`; }).join("")}</div>`;
+  const weaps = `<div class="iv-weaps" role="tablist">${g.w.map((w) => `<button type="button" role="tab" data-iwp="${esc(w)}" class="${w === KEEP.weapon ? "on" : ""}" aria-selected="${w === KEEP.weapon}">${!g.slot && inSlot(w) ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--up)" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' : ""}${esc(w)}</button>`).join("")}</div>`;
   const variants = `<div class="s-chips">${VARIANTS.map(([v, l]) => `<button type="button" data-ivar="${v}" class="${KEEP.variant === v ? "on" : ""}" aria-pressed="${KEEP.variant === v}">${l}<span data-ivn="${v}"></span></button>`).join("")}</div>`;
   const filters = `<div class="iv-filt"><div class="iv-rng"><span>Preço</span><label>de R$ <input data-irng="min" type="text" inputmode="decimal" autocomplete="off" aria-label="Preço mínimo" placeholder="0" value="${esc(KEEP.min ?? "")}"></label><label>até R$ <input data-irng="max" type="text" inputmode="decimal" autocomplete="off" aria-label="Preço máximo" placeholder="${Math.round(budget)}" value="${esc(KEEP.max ?? "")}"></label><button type="button" data-iclr hidden>Limpar filtros</button></div>
     ${SKIN_COLORS ? `<div class="s-chips iv-cols" role="group" aria-label="Cor da skin">${CS2Plan.COLORS.map(([c, l, hex]) => { const on = (KEEP.colors ?? []).includes(c); return `<button type="button" data-icol="${c}" class="${on ? "on" : ""}" aria-pressed="${on}"><i style="background:${hex}"></i>${l}</button>`; }).join("")}</div>` : ""}</div>`;
-  const list = Object.entries(KEEP.picks);
-  const picksHtml = `<h3 class="s-h" style="margin:6px 0 0">Seu inventário · ${list.length}</h3><div class="s-card iv-picks">${list.length ? list.map(([k, p]) => `<div class="iv-pk"><span class="iv-pic">${pic(p.name)}</span><span style="flex:1;min-width:0"><small>${esc(k)} · ${esc(IV_WEAR[p.wear] ?? p.wear)}</small><b>${esc(p.base)}</b></span><b class="num">${brl(p.price)}</b><button type="button" class="iv-x" data-irm="${esc(k)}" aria-label="Tirar ${esc(p.base)}">✕</button></div>`).join("") + `<div class="iv-pk iv-total"><span>Total</span><b class="num">${brl(tot.used)}</b></div><button type="button" class="s-go" data-iwhere style="width:100%;min-height:48px">Ver onde comprar cada uma</button>` : `<span class="muted" style="padding:10px 0">Nenhuma skin ainda. Escolha nas armas acima.</span>`}</div>
+  const picksHtml = `<h3 class="s-h" id="ivMine" style="margin:6px 0 0">Seu inventário · ${list.length}</h3><div class="s-card iv-picks">${list.length ? `<div class="iv-scroll">` + list.map(([k, p]) => `<div class="iv-pk"><span class="iv-pic">${pic(p.name)}</span><span style="flex:1;min-width:0"><small>${esc(p.slot)} · ${esc(IV_WEAR[p.wear] ?? p.wear)}</small><b>${esc(p.base)}</b></span><b class="num">${brl(p.price)}</b><button type="button" class="iv-x" data-irm="${esc(k)}" aria-label="Tirar ${esc(p.base)}">✕</button></div>`).join("") + `</div><div class="iv-pk iv-total"><span>Total</span><b class="num">${brl(tot.used)}</b></div><button type="button" class="s-go" data-iwhere style="width:100%;min-height:48px">Ver onde comprar cada uma</button>` : `<span class="muted" style="padding:10px 0">Nenhuma skin ainda. As que você escolher aparecem aqui; pode ser mais de uma por arma.</span>`}</div>
     <div id="ivWhere"></div>`;
-  box.innerHTML = head + groups + weaps + variants + filters + `<div id="ivList"><div class="iv-grid">${'<div class="skel" style="height:150px"></div>'.repeat(3)}</div></div>` + picksHtml;
+  const dock = list.length ? `<div class="iv-dock"><span class="iv-th">${list.slice(-4).reverse().map(([, p]) => `<span class="iv-pic" title="${esc(p.base)}">${pic(p.name)}</span>`).join("")}</span><span class="iv-tx"><b>${list.length} ${list.length === 1 ? "escolhida" : "escolhidas"} · ${brl(tot.used)}</b><small>${tot.over ? "Passou" : "Sobra"} ${brl(Math.abs(tot.left))}</small></span><button type="button" class="s-go" data-imine>Ver</button></div>` : "";
+  box.innerHTML = head + picksHtml + groups + weaps + variants + filters + `<div id="ivList"><div class="iv-grid">${'<div class="skel" style="height:150px"></div>'.repeat(3)}</div></div>` + dock;
   let rows; const run = KEEP._run = {};   // a slower answer for another weapon must not overwrite this one
   KEEP._draw = null;
   try { rows = await invRows(KEEP.weapon); } catch (e) { if (KEEP._run === run) $("ivList").innerHTML = `<div class="card empty err">${esc(e.message)}</div>`; return; }
@@ -1436,7 +1440,7 @@ async function loadKeep() {
   const view = IV_VIEWS.some(([v]) => v === KEEP.view) ? KEEP.view : "big", short = view !== "big";
   const W = CS2Plan.WEAR_ORDER.concat("—");
   const card = (s) => {
-    const mine = cur && cur.raw === s.base && cur.variant === KEEP.variant ? cur : null;
+    const mine = KEEP.picks[CS2Plan.pickKey({ raw: s.base, variant: KEEP.variant })], room = tot.left + (mine?.price ?? 0);
     const avail = W.filter((k) => s.wears[k]);
     const wear = (KEEP.wear[s.base] && s.wears[KEEP.wear[s.base]]) ? KEEP.wear[s.base] : mine?.wear && s.wears[mine.wear] ? mine.wear : avail.sort((a, b) => s.wears[a].price - s.wears[b].price)[0];
     const it = s.wears[wear], chosen = mine && mine.wear === wear, off = !chosen && it.price > room + 1e-9;
@@ -1446,7 +1450,7 @@ async function loadKeep() {
     return `<article class="iv-card${chosen ? " sel" : ""}">
       <div class="iv-row1"><span class="iv-pic">${pic(it.name)}</span><span style="flex:1;min-width:0"><b title="${esc(s.base)}">${esc(short ? s.finish || s.base : s.base)}</b><small>${good ? `<span class="up">${short ? "boa hora" : "boa hora para comprar"}</span> · ` : ""}${short ? "" : "mais barato na "}${esc(it.market)}</small></span><b class="iv-price num">${brl(it.price)}</b></div>
       ${wearRow}
-      <button type="button" class="iv-cta${chosen ? " on" : off ? " off" : ""}" data-ipick="${esc(s.base)}" data-k="${wear}"${off ? " disabled" : ""}>${chosen ? (short ? "Escolhida" : "Escolhida · " + esc(IV_WEAR[wear])) : off ? (short ? "Passa" : "Passa do valor") : cur ? (short ? "Trocar" : "Trocar por esta") : "Escolher"}</button></article>`;
+      <button type="button" class="iv-cta${chosen ? " on" : off ? " off" : ""}" data-ipick="${esc(s.base)}" data-k="${wear}"${off ? " disabled" : ""}>${chosen ? (short ? "Escolhida" : "Escolhida · " + esc(IV_WEAR[wear])) : off ? (short ? "Passa" : "Passa do valor") : mine ? (short ? "Trocar" : "Trocar o desgaste") : "Escolher"}</button></article>`;
   };
   KEEP._skins = skins;
   $("ivList").innerHTML = `<div class="iv-bar2"><small class="muted">${esc(KEEP.weapon)} · ${skins.length} skin${skins.length === 1 ? "" : "s"} ${filtered ? "com esse filtro" : `até ${brl(budget)}`} · toque no desgaste para ver o preço</small><div class="iv-view" role="group" aria-label="Tamanho da lista">${IV_VIEWS.map(([v, l]) => `<button type="button" data-iview="${v}" class="${v === view ? "on" : ""}" aria-pressed="${v === view}">${l}</button>`).join("")}</div></div>`
@@ -1474,13 +1478,20 @@ $("invBox").addEventListener("click", (e) => {
   else if (d.irm) { delete KEEP.picks[d.irm]; toast("Tirei do inventário"); }
   else if (d.ipick) {
     const s = (KEEP._skins ?? []).find((x) => x.base === d.ipick), it = s?.wears[d.k]; if (!it) return;
-    const slot = slotOf(KEEP.weapon), cur = KEEP.picks[slot];
-    if (cur && cur.raw === s.base && cur.wear === d.k && cur.variant === KEEP.variant) { delete KEEP.picks[slot]; }
-    else { KEEP.picks[slot] = { raw: s.base, base: (KEEP.variant === "st" ? "StatTrak™ " : KEEP.variant === "souv" ? "Souvenir " : "") + s.base, variant: KEEP.variant, wear: d.k, price: it.price, market: it.market, name: it.name, item_id: it.item_id }; toast(`Adicionada: ${KEEP.picks[slot].base}`); }
+    const key = CS2Plan.pickKey({ raw: s.base, variant: KEEP.variant }), cur = KEEP.picks[key], top = b.getBoundingClientRect().top;
+    if (cur?.wear === d.k) { delete KEEP.picks[key]; toast("Tirei do inventário"); }
+    else { KEEP.picks[key] = { slot: slotOf(KEEP.weapon), raw: s.base, base: (KEEP.variant === "st" ? "StatTrak™ " : KEEP.variant === "souv" ? "Souvenir " : "") + s.base, variant: KEEP.variant, wear: d.k, price: it.price, market: it.market, name: it.name, item_id: it.item_id }; toast(`${cur ? "Desgaste trocado" : "Adicionada"}: ${KEEP.picks[key].base}`); }
+    saveKeep();
+    loadKeep().then(() => {   // the list above grew or shrank: keep the clicked card where it was
+      const again = [...document.querySelectorAll("#ivList [data-ipick]")].find((x) => x.dataset.ipick === d.ipick);
+      if (again) { scrollBy({ top: again.getBoundingClientRect().top - top, behavior: "instant" }); again.focus({ preventScroll: true }); }
+    });
+    return;
   }
+  else if (d.imine != null) { $("ivMine").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   else if (d.iwhere != null) {
     const list = Object.entries(KEEP.picks);
-    $("ivWhere").innerHTML = `<div class="s-card"><h3 class="s-h">Onde comprar</h3>${list.map(([k, p]) => { const u = marketUrl(p.market, p.name); return `<div class="s-ln" style="gap:10px"><span><small class="muted">${esc(k)}</small><br>${esc(p.name)}</span><span style="display:flex;gap:8px;align-items:center;white-space:nowrap"><b class="num">${brl(p.price)}</b>${u ? `<a class="s-go2" style="min-height:40px;padding:0 12px" href="${esc(u)}" target="_blank" rel="noopener">${esc(p.market)}</a>` : esc(p.market)}</span></div>`; }).join("")}<small class="muted">Preço de até 6 h atrás; confira no site antes de comprar.</small></div>`;
+    $("ivWhere").innerHTML = `<div class="s-card"><h3 class="s-h">Onde comprar</h3>${list.map(([k, p]) => { const u = marketUrl(p.market, p.name); return `<div class="s-ln" style="gap:10px"><span><small class="muted">${esc(p.slot)}</small><br>${esc(p.name)}</span><span style="display:flex;gap:8px;align-items:center;white-space:nowrap;flex:none"><b class="num">${brl(p.price)}</b>${u ? `<a class="s-go2" style="min-height:40px;padding:0 12px;width:auto;flex:none" href="${esc(u)}" target="_blank" rel="noopener">${esc(p.market)}</a>` : esc(p.market)}</span></div>`; }).join("")}<small class="muted">Preço de até 6 h atrás; confira no site antes de comprar.</small></div>`;
     $("ivWhere").scrollIntoView({ behavior: "smooth", block: "start" }); return;
   }
   else return;
