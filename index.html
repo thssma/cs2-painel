@@ -231,6 +231,10 @@ body:not(.ro) #authBox #owner,body:not(.ro) #authBox label[for=owner]{display:no
 .iv-w.over{opacity:.5}.iv-w.na{opacity:.3;cursor:default}
 .iv-cta{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;min-height:44px;line-height:44px;border-radius:10px;font-weight:700;background:var(--acc);color:#16100a}
 .iv-cta.on{background:color-mix(in srgb,var(--up) 18%,transparent);color:var(--up)}.iv-cta.off{background:transparent;border:1px solid var(--line);color:var(--mute);cursor:default}
+.iv-filt{display:flex;flex-direction:column;gap:8px}.iv-rng{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px;color:var(--mute)}
+.iv-rng label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:0 10px;min-height:40px}.iv-rng label:focus-within{border-color:var(--acc)}
+.iv-rng input{all:unset;width:64px;color:var(--ink);font-weight:600}.iv-rng button{all:unset;cursor:pointer;min-height:40px;display:inline-flex;align-items:center;padding:0 6px;color:var(--ink);text-decoration:underline}
+.iv-rng button[hidden]{display:none}.iv-cols button{display:inline-flex;align-items:center;gap:6px}.iv-cols i{width:14px;height:14px;border-radius:50%;border:1px solid color-mix(in srgb,var(--mute) 60%,transparent);flex:none}
 /* list sizes: v-big (default), v-small (small cards), v-rows (one thin line per skin) */
 .iv-bar2{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 8px}
 .iv-view{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -1387,6 +1391,8 @@ let KEEP = (() => {
   try { const v = JSON.parse(localStorage.getItem("cs2keep2")) ?? {}; return { ...d, ...v, budget: +v.budget || 0, picks: v.picks && typeof v.picks === "object" ? v.picks : {}, wear: v.wear && typeof v.wear === "object" ? v.wear : {} }; } catch { return d; }
 })();
 const saveKeep = () => { const { budget, variant, group, weapon, view, picks, wear } = KEEP; saveLocal("cs2keep2", JSON.stringify({ budget, variant, group, weapon, view, picks, wear })); };
+let SKIN_COLORS = null;   // colors.json: skin → color letters (tools/skin_colors.py). Missing file = no color filter.
+const invFilter = () => ({ min: CS2Plan.parseMoney(KEEP.min), max: CS2Plan.parseMoney(KEEP.max), cap: KEEP.budget || Infinity, colors: SKIN_COLORS ? KEEP.colors ?? [] : [], colorMap: SKIN_COLORS });
 const invCache = new Map();   // weapon → rows (all prices; filtered on screen)
 async function invRows(weapon) {
   if (invCache.has(weapon)) return invCache.get(weapon);
@@ -1411,14 +1417,21 @@ async function loadKeep() {
   const groups = `<div class="s-chips iv-groups" role="tablist">${INV_GROUPS.map((x) => { const n = x.slot ? (KEEP.picks[x.slot] ? 1 : 0) : x.w.filter((w) => KEEP.picks[w]).length; return `<button type="button" role="tab" data-igrp="${x.id}" class="${x.id === g.id ? "on" : ""}" aria-selected="${x.id === g.id}">${x.label}${n ? ` · ${n}` : ""}</button>`; }).join("")}</div>`;
   const weaps = `<div class="iv-weaps" role="tablist">${g.w.map((w) => `<button type="button" role="tab" data-iwp="${esc(w)}" class="${w === KEEP.weapon ? "on" : ""}" aria-selected="${w === KEEP.weapon}">${!g.slot && KEEP.picks[w] ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--up)" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' : ""}${esc(w)}</button>`).join("")}</div>`;
   const variants = `<div class="s-chips">${VARIANTS.map(([v, l]) => `<button type="button" data-ivar="${v}" class="${KEEP.variant === v ? "on" : ""}" aria-pressed="${KEEP.variant === v}">${l}<span data-ivn="${v}"></span></button>`).join("")}</div>`;
+  const filters = `<div class="iv-filt"><div class="iv-rng"><span>Preço</span><label>de R$ <input data-irng="min" type="text" inputmode="decimal" autocomplete="off" aria-label="Preço mínimo" placeholder="0" value="${esc(KEEP.min ?? "")}"></label><label>até R$ <input data-irng="max" type="text" inputmode="decimal" autocomplete="off" aria-label="Preço máximo" placeholder="${Math.round(budget)}" value="${esc(KEEP.max ?? "")}"></label><button type="button" data-iclr hidden>Limpar filtros</button></div>
+    ${SKIN_COLORS ? `<div class="s-chips iv-cols" role="group" aria-label="Cor da skin">${CS2Plan.COLORS.map(([c, l, hex]) => { const on = (KEEP.colors ?? []).includes(c); return `<button type="button" data-icol="${c}" class="${on ? "on" : ""}" aria-pressed="${on}"><i style="background:${hex}"></i>${l}</button>`; }).join("")}</div>` : ""}</div>`;
   const list = Object.entries(KEEP.picks);
   const picksHtml = `<h3 class="s-h" style="margin:6px 0 0">Seu inventário · ${list.length}</h3><div class="s-card iv-picks">${list.length ? list.map(([k, p]) => `<div class="iv-pk"><span class="iv-pic">${pic(p.name)}</span><span style="flex:1;min-width:0"><small>${esc(k)} · ${esc(IV_WEAR[p.wear] ?? p.wear)}</small><b>${esc(p.base)}</b></span><b class="num">${brl(p.price)}</b><button type="button" class="iv-x" data-irm="${esc(k)}" aria-label="Tirar ${esc(p.base)}">✕</button></div>`).join("") + `<div class="iv-pk iv-total"><span>Total</span><b class="num">${brl(tot.used)}</b></div><button type="button" class="s-go" data-iwhere style="width:100%;min-height:48px">Ver onde comprar cada uma</button>` : `<span class="muted" style="padding:10px 0">Nenhuma skin ainda. Escolha nas armas acima.</span>`}</div>
     <div id="ivWhere"></div>`;
-  box.innerHTML = head + groups + weaps + variants + `<div id="ivList"><div class="iv-grid">${'<div class="skel" style="height:150px"></div>'.repeat(3)}</div></div>` + picksHtml;
-  let rows;
-  try { rows = await invRows(KEEP.weapon); } catch (e) { $("ivList").innerHTML = `<div class="card empty err">${esc(e.message)}</div>`; return; }
-  const skins = CS2Plan.groupSkins(rows, { variant: KEEP.variant, max: budget });
-  const counts = CS2Plan.countVariants(rows, budget);
+  box.innerHTML = head + groups + weaps + variants + filters + `<div id="ivList"><div class="iv-grid">${'<div class="skel" style="height:150px"></div>'.repeat(3)}</div></div>` + picksHtml;
+  let rows; const run = KEEP._run = {};   // a slower answer for another weapon must not overwrite this one
+  KEEP._draw = null;
+  try { rows = await invRows(KEEP.weapon); } catch (e) { if (KEEP._run === run) $("ivList").innerHTML = `<div class="card empty err">${esc(e.message)}</div>`; return; }
+  if (KEEP._run !== run) return;
+  KEEP._draw = () => {
+  const filt = invFilter(), filtered = filt.min != null || filt.max != null || filt.colors.length > 0;
+  const skins = CS2Plan.filterSkins(CS2Plan.groupSkins(rows, { variant: KEEP.variant, max: budget }), filt);
+  const counts = CS2Plan.countVariants(rows, budget, filt);
+  const clr = box.querySelector("[data-iclr]"); if (clr) clr.hidden = !filtered;
   box.querySelectorAll("[data-ivn]").forEach((n) => { n.textContent = ` · ${counts[n.dataset.ivn]}`; });
   const view = IV_VIEWS.some(([v]) => v === KEEP.view) ? KEEP.view : "big", short = view !== "big";
   const W = CS2Plan.WEAR_ORDER.concat("—");
@@ -1436,10 +1449,17 @@ async function loadKeep() {
       <button type="button" class="iv-cta${chosen ? " on" : off ? " off" : ""}" data-ipick="${esc(s.base)}" data-k="${wear}"${off ? " disabled" : ""}>${chosen ? (short ? "Escolhida" : "Escolhida · " + esc(IV_WEAR[wear])) : off ? (short ? "Passa" : "Passa do valor") : cur ? (short ? "Trocar" : "Trocar por esta") : "Escolher"}</button></article>`;
   };
   KEEP._skins = skins;
-  $("ivList").innerHTML = `<div class="iv-bar2"><small class="muted">${esc(KEEP.weapon)} · ${skins.length} skin${skins.length === 1 ? "" : "s"} até ${brl(budget)} · toque no desgaste para ver o preço</small><div class="iv-view" role="group" aria-label="Tamanho da lista">${IV_VIEWS.map(([v, l]) => `<button type="button" data-iview="${v}" class="${v === view ? "on" : ""}" aria-pressed="${v === view}">${l}</button>`).join("")}</div></div>`
+  $("ivList").innerHTML = `<div class="iv-bar2"><small class="muted">${esc(KEEP.weapon)} · ${skins.length} skin${skins.length === 1 ? "" : "s"} ${filtered ? "com esse filtro" : `até ${brl(budget)}`} · toque no desgaste para ver o preço</small><div class="iv-view" role="group" aria-label="Tamanho da lista">${IV_VIEWS.map(([v, l]) => `<button type="button" data-iview="${v}" class="${v === view ? "on" : ""}" aria-pressed="${v === view}">${l}</button>`).join("")}</div></div>`
     + (skins.length ? `<div class="iv-grid v-${view}">${skins.map(card).join("")}</div>`
+      : filtered ? `<div class="card empty">Nenhuma skin de ${esc(KEEP.weapon)} com esse filtro. Mude o preço ou a cor${(filt.min ?? 0) > budget ? `, ou aumente o valor de ${brl(budget)}` : ""}.</div>`
       : `<div class="card empty">Nenhuma skin de ${esc(KEEP.weapon)} ${KEEP.variant !== "normal" ? VARIANTS.find((v) => v[0] === KEEP.variant)[1] + " " : ""}cabe em ${brl(budget)}.</div>`);
+  };
+  KEEP._draw();
 }
+$("invBox").addEventListener("input", (e) => {   // only the list is redrawn, so typing keeps the focus
+  const k = e.target.dataset.irng; if (!k) return;
+  KEEP[k] = e.target.value; KEEP._draw?.();
+});
 $("invBox").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b || b.disabled) return;
   const d = b.dataset;
@@ -1447,6 +1467,8 @@ $("invBox").addEventListener("click", (e) => {
   else if (d.igrp) { KEEP.group = d.igrp; KEEP.weapon = INV_GROUPS.find((x) => x.id === d.igrp).w[0]; }
   else if (d.iwp) { KEEP.weapon = d.iwp; }
   else if (d.ivar) { KEEP.variant = d.ivar; }
+  else if (d.icol) { const c = KEEP.colors ?? []; KEEP.colors = c.includes(d.icol) ? c.filter((x) => x !== d.icol) : [...c, d.icol]; }
+  else if (d.iclr != null) { KEEP.min = KEEP.max = ""; KEEP.colors = []; }
   else if (d.iview) { KEEP.view = d.iview; }
   else if (d.iwear) { KEEP.wear[d.iwear] = d.k; }
   else if (d.irm) { delete KEEP.picks[d.irm]; toast("Tirei do inventário"); }
@@ -1904,6 +1926,7 @@ $("idxKind").addEventListener("change", loadIndex);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 renderHead(); loadKpis(); loadHealth(); setInterval(loadHealth, 5 * 6e4);
 { applyMode(); const st = parseHash(); arbRoute = st.r; arbVerdict = st.v; BUY_KEY = st.o; SELL_ID = st.s; history.replaceState(st, "", navUrl(st)); NAV.popping = true; try { go(st.tab); } finally { NAV.popping = false; } }
+fetch("colors.json").then((r) => r.ok ? r.json() : null).then((j) => { if (j) { SKIN_COLORS = j; if (tab === "inv") loadKeep(); } }).catch(() => {});
 fetch("images.json").then((r) => r.ok ? r.json() : null).then((j) => { if (j) { IMAGES = j; loaders[tab](); } }).catch(() => {});
 }
 </script>

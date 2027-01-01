@@ -143,15 +143,40 @@
     return [...by.values()].map((g) => ({ ...g, min: Math.min(...Object.values(g.wears).map((w) => w.price)) }))
       .filter((g) => g.min <= max).sort((a, b) => a.min - b.min || a.base.localeCompare(b.base));
   }
-  /** how many skins each variant has under the max → {normal, st, souv} */
-  const countVariants = (rows, max) => Object.fromEntries(["normal", "st", "souv"].map((variant) => [variant, groupSkins(rows, { variant, max }).length]));
+  /** letter in colors.json (tools/skin_colors.py) → name and swatch */
+  const COLORS = [["r", "Vermelho", "#d8342c"], ["l", "Laranja", "#f0801f"], ["y", "Amarelo", "#f2c62e"], ["g", "Verde", "#3f9b46"], ["b", "Azul", "#2f78d6"], ["u", "Roxo", "#7b3fc4"],
+    ["p", "Rosa", "#e85aa8"], ["n", "Marrom", "#8a5a33"], ["w", "Branco", "#f4f4f2"], ["c", "Cinza", "#8d939b"], ["k", "Preto", "#15171a"]];
+  /** "50", "50,5", "1.200,50" → number; empty or invalid → null */
+  function parseMoney(v) {
+    let t = String(v ?? "").replace(/[R$\s]/g, ""); if (!t) return null;
+    if (t.includes(",")) t = t.replace(/\./g, "").replace(",", "."); else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+    const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : null;
+  }
+  /**
+   * Price range and color on top of groupSkins. Wears outside the range leave the skin; a skin with none left goes away.
+   * @param {{min?:number|null, max?:number|null, cap?:number, colors?:string[], colorMap?:Object<string,string>}} f  colors: any of them matches
+   */
+  function filterSkins(skins, f = {}) {
+    let lo = f.min ?? 0, hi = f.max ?? Infinity; if (lo > hi) [lo, hi] = [hi, lo];
+    hi = Math.min(hi, f.cap ?? Infinity);   // the budget still rules inside a range
+    const want = f.colors ?? [], ranged = f.min != null || f.max != null, out = [];
+    for (const s of skins ?? []) {
+      if (want.length && !want.some((c) => (f.colorMap?.[(s.star ? "★ " : "") + s.base] ?? "").includes(c))) continue;
+      if (!ranged) { out.push(s); continue; }
+      const wears = Object.fromEntries(Object.entries(s.wears).filter(([, w]) => w.price >= lo && w.price <= hi)), prices = Object.values(wears).map((w) => w.price);
+      if (prices.length) out.push({ ...s, wears, min: Math.min(...prices) });
+    }
+    return ranged ? out.sort((a, b) => a.min - b.min || a.base.localeCompare(b.base)) : out;
+  }
+  /** how many skins each variant has under the max (and the filters) → {normal, st, souv} */
+  const countVariants = (rows, max, f) => Object.fromEntries(["normal", "st", "souv"].map((variant) => [variant, filterSkins(groupSkins(rows, { variant, max }), f).length]));
   /** picks: {slot: {price}} → totals against the budget */
   function invTotals(picks, budget) {
     const used = cents(Object.values(picks ?? {}).reduce((t, p) => t + (Number(p?.price) || 0), 0));
     const b = Number(budget) > 0 ? Number(budget) : 0;
     return { used, left: cents(b - used), pct: b ? Math.min(100, Math.round((used / b) * 1000) / 10) : 0, over: used > b + 1e-9 };
   }
-  g.CS2Plan = { planBudget, spike, timing, buildInventory, monthlyTax, lastBusinessDay, parseSkin, groupSkins, countVariants, invTotals, WEAR_ORDER };
+  g.CS2Plan = { planBudget, spike, timing, buildInventory, monthlyTax, lastBusinessDay, parseSkin, groupSkins, filterSkins, parseMoney, COLORS, countVariants, invTotals, WEAR_ORDER };
 
   // ---------- Lucro real por mês + imposto (ganho de capital, pessoa física) ----------
   // Regra usada: vendas do mês até o limite (R$ 35 mil, Lei 9.250 art. 22) → isento; acima → 15% sobre o lucro positivo
