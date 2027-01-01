@@ -143,13 +143,15 @@
     return [...by.values()].map((g) => ({ ...g, min: Math.min(...Object.values(g.wears).map((w) => w.price)) }))
       .filter((g) => g.min <= max).sort((a, b) => a.min - b.min || a.base.localeCompare(b.base));
   }
+  /** how many skins each variant has under the max → {normal, st, souv} */
+  const countVariants = (rows, max) => Object.fromEntries(["normal", "st", "souv"].map((variant) => [variant, groupSkins(rows, { variant, max }).length]));
   /** picks: {slot: {price}} → totals against the budget */
   function invTotals(picks, budget) {
     const used = cents(Object.values(picks ?? {}).reduce((t, p) => t + (Number(p?.price) || 0), 0));
     const b = Number(budget) > 0 ? Number(budget) : 0;
     return { used, left: cents(b - used), pct: b ? Math.min(100, Math.round((used / b) * 1000) / 10) : 0, over: used > b + 1e-9 };
   }
-  g.CS2Plan = { planBudget, spike, timing, buildInventory, monthlyTax, lastBusinessDay, parseSkin, groupSkins, invTotals, WEAR_ORDER };
+  g.CS2Plan = { planBudget, spike, timing, buildInventory, monthlyTax, lastBusinessDay, parseSkin, groupSkins, countVariants, invTotals, WEAR_ORDER };
 
   // ---------- Lucro real por mês + imposto (ganho de capital, pessoa física) ----------
   // Regra usada: vendas do mês até o limite (R$ 35 mil, Lei 9.250 art. 22) → isento; acima → 15% sobre o lucro positivo

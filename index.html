@@ -231,6 +231,24 @@ body:not(.ro) #authBox #owner,body:not(.ro) #authBox label[for=owner]{display:no
 .iv-w.over{opacity:.5}.iv-w.na{opacity:.3;cursor:default}
 .iv-cta{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;min-height:44px;line-height:44px;border-radius:10px;font-weight:700;background:var(--acc);color:#16100a}
 .iv-cta.on{background:color-mix(in srgb,var(--up) 18%,transparent);color:var(--up)}.iv-cta.off{background:transparent;border:1px solid var(--line);color:var(--mute);cursor:default}
+/* list sizes: v-big (default), v-small (small cards), v-rows (one thin line per skin) */
+.iv-bar2{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 8px}
+.iv-view{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.iv-view button{all:unset;box-sizing:border-box;cursor:pointer;min-height:40px;padding:0 12px;display:inline-flex;align-items:center;font-size:13px;color:var(--mute)}
+.iv-view button.on{background:var(--ink);color:var(--panel);font-weight:600}.iv-view button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.v-small{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.v-small .iv-card{padding:8px;gap:6px;justify-content:space-between}.v-small .iv-row1{flex-direction:column;align-items:stretch;gap:4px}
+.v-small .iv-pic{width:100%;height:64px}.v-small .iv-row1 b{font-size:13px}.v-small .iv-row1 small{font-size:11px}.v-small .iv-row1 .iv-price{font-size:18px}
+.v-small .iv-w small,.v-rows .iv-w small{display:none}.v-small .iv-w,.v-rows .iv-w{min-height:32px;padding:0}
+.v-small .iv-w b,.v-rows .iv-w b{font-size:11px}.v-small .iv-cta{min-height:36px;line-height:36px;font-size:13px}
+.v-small .iv-row1 b,.v-small .iv-row1 small,.v-rows .iv-row1 b,.v-rows .iv-row1 small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-rows .iv-price{flex:none}
+.v-rows{grid-template-columns:minmax(0,1fr);gap:4px}
+.v-rows .iv-card{display:grid;grid-template-columns:minmax(0,1fr) 84px;align-items:center;gap:4px 8px;padding:5px 8px;border-radius:10px}
+.v-rows .iv-row1{gap:8px}.v-rows .iv-pic{width:40px;height:30px}.v-rows .iv-row1 b{font-size:13px}.v-rows .iv-row1 small{font-size:11px}.v-rows .iv-row1 .iv-price{font-size:17px}
+.v-rows .iv-cta{grid-column:2;grid-row:1;min-height:36px;line-height:36px;font-size:12.5px}.v-rows .iv-wears{grid-column:1/-1;grid-row:2}
+@media (min-width:760px){.v-rows .iv-card{grid-template-columns:minmax(0,1fr) 340px 96px}.v-rows .iv-wears{grid-column:2;grid-row:1}.v-rows .iv-cta{grid-column:3}
+  .v-rows .iv-w{flex-direction:row;align-items:center;gap:4px}.v-rows .iv-w small{display:inline}}
 .iv-picks{gap:0;padding:4px 12px}.iv-pk{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.iv-pk small{display:block;color:var(--mute);font-size:12px}.iv-pk b{display:block}
 .iv-pk .iv-pic{width:52px;height:40px}.iv-total{font-weight:700;justify-content:space-between;border-bottom:0}.iv-picks .s-go{margin:4px 0 10px}
 .iv-x{all:unset;cursor:pointer;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;flex:none}
@@ -1362,12 +1380,13 @@ const INV_GROUPS = [
   { id: "rifle", label: "Rifles", w: [...KIND_WEAPONS.rifle, ...KIND_WEAPONS.sniper] }, { id: "heavy", label: "Pesadas", w: KIND_WEAPONS.heavy }];
 const IV_WEAR = { FN: "Nova de Fábrica", MW: "Pouco Usada", FT: "Testada em Campo", WW: "Bem Desgastada", BS: "Veterana de Guerra", "—": "Sem desgaste" };
 const VARIANTS = [["normal", "Normal"], ["st", "StatTrak™"], ["souv", "Souvenir"]];
+const IV_VIEWS = [["big", "Grande"], ["small", "Pequeno"], ["rows", "Linhas"]];
 const slotOf = (weapon) => INV_GROUPS.find((g) => g.slot && g.w.includes(weapon))?.slot ?? weapon;
 let KEEP = (() => {
-  const d = { budget: 0, variant: "normal", group: "rifle", weapon: "AK-47", picks: {}, wear: {} };
+  const d = { budget: 0, variant: "normal", group: "rifle", weapon: "AK-47", view: "big", picks: {}, wear: {} };
   try { const v = JSON.parse(localStorage.getItem("cs2keep2")) ?? {}; return { ...d, ...v, budget: +v.budget || 0, picks: v.picks && typeof v.picks === "object" ? v.picks : {}, wear: v.wear && typeof v.wear === "object" ? v.wear : {} }; } catch { return d; }
 })();
-const saveKeep = () => { const { budget, variant, group, weapon, picks, wear } = KEEP; saveLocal("cs2keep2", JSON.stringify({ budget, variant, group, weapon, picks, wear })); };
+const saveKeep = () => { const { budget, variant, group, weapon, view, picks, wear } = KEEP; saveLocal("cs2keep2", JSON.stringify({ budget, variant, group, weapon, view, picks, wear })); };
 const invCache = new Map();   // weapon → rows (all prices; filtered on screen)
 async function invRows(weapon) {
   if (invCache.has(weapon)) return invCache.get(weapon);
@@ -1391,7 +1410,7 @@ async function loadKeep() {
   if (!budget) { box.innerHTML = head + `<div class="card empty">Diga quanto quer gastar e escolha uma skin por arma.</div>`; return; }
   const groups = `<div class="s-chips iv-groups" role="tablist">${INV_GROUPS.map((x) => { const n = x.slot ? (KEEP.picks[x.slot] ? 1 : 0) : x.w.filter((w) => KEEP.picks[w]).length; return `<button type="button" role="tab" data-igrp="${x.id}" class="${x.id === g.id ? "on" : ""}" aria-selected="${x.id === g.id}">${x.label}${n ? ` · ${n}` : ""}</button>`; }).join("")}</div>`;
   const weaps = `<div class="iv-weaps" role="tablist">${g.w.map((w) => `<button type="button" role="tab" data-iwp="${esc(w)}" class="${w === KEEP.weapon ? "on" : ""}" aria-selected="${w === KEEP.weapon}">${!g.slot && KEEP.picks[w] ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--up)" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' : ""}${esc(w)}</button>`).join("")}</div>`;
-  const variants = `<div class="s-chips">${VARIANTS.map(([v, l]) => `<button type="button" data-ivar="${v}" class="${KEEP.variant === v ? "on" : ""}" aria-pressed="${KEEP.variant === v}">${l}</button>`).join("")}</div>`;
+  const variants = `<div class="s-chips">${VARIANTS.map(([v, l]) => `<button type="button" data-ivar="${v}" class="${KEEP.variant === v ? "on" : ""}" aria-pressed="${KEEP.variant === v}">${l}<span data-ivn="${v}"></span></button>`).join("")}</div>`;
   const list = Object.entries(KEEP.picks);
   const picksHtml = `<h3 class="s-h" style="margin:6px 0 0">Seu inventário · ${list.length}</h3><div class="s-card iv-picks">${list.length ? list.map(([k, p]) => `<div class="iv-pk"><span class="iv-pic">${pic(p.name)}</span><span style="flex:1;min-width:0"><small>${esc(k)} · ${esc(IV_WEAR[p.wear] ?? p.wear)}</small><b>${esc(p.base)}</b></span><b class="num">${brl(p.price)}</b><button type="button" class="iv-x" data-irm="${esc(k)}" aria-label="Tirar ${esc(p.base)}">✕</button></div>`).join("") + `<div class="iv-pk iv-total"><span>Total</span><b class="num">${brl(tot.used)}</b></div><button type="button" class="s-go" data-iwhere style="width:100%;min-height:48px">Ver onde comprar cada uma</button>` : `<span class="muted" style="padding:10px 0">Nenhuma skin ainda. Escolha nas armas acima.</span>`}</div>
     <div id="ivWhere"></div>`;
@@ -1399,6 +1418,9 @@ async function loadKeep() {
   let rows;
   try { rows = await invRows(KEEP.weapon); } catch (e) { $("ivList").innerHTML = `<div class="card empty err">${esc(e.message)}</div>`; return; }
   const skins = CS2Plan.groupSkins(rows, { variant: KEEP.variant, max: budget });
+  const counts = CS2Plan.countVariants(rows, budget);
+  box.querySelectorAll("[data-ivn]").forEach((n) => { n.textContent = ` · ${counts[n.dataset.ivn]}`; });
+  const view = IV_VIEWS.some(([v]) => v === KEEP.view) ? KEEP.view : "big", short = view !== "big";
   const W = CS2Plan.WEAR_ORDER.concat("—");
   const card = (s) => {
     const mine = cur && cur.raw === s.base && cur.variant === KEEP.variant ? cur : null;
@@ -1409,23 +1431,23 @@ async function loadKeep() {
     const wb = (k) => { const x = s.wears[k]; if (!x) return `<button type="button" disabled class="iv-w na"><b>${k === "—" ? "—" : k}</b><small>—</small></button>`; const over = x.price > room + 1e-9; return `<button type="button" class="iv-w${k === wear ? " on" : over ? " over" : ""}" data-iwear="${esc(s.base)}" data-k="${k}" aria-pressed="${k === wear}" title="${esc(IV_WEAR[k])}"><b>${k}</b><small>${x.price < 10 ? brl(x.price) : brl(Math.round(x.price)).replace(/,00$/, "")}</small></button>`; };
     const wearRow = s.wears["—"] && avail.length === 1 ? "" : `<div class="iv-wears">${CS2Plan.WEAR_ORDER.map(wb).join("")}</div>`;
     return `<article class="iv-card${chosen ? " sel" : ""}">
-      <div class="iv-row1"><span class="iv-pic">${pic(it.name)}</span><span style="flex:1;min-width:0"><b>${esc(s.base)}</b><small>${good ? '<span class="up">boa hora para comprar</span> · ' : ""}mais barato na ${esc(it.market)}</small></span><b class="iv-price num">${brl(it.price)}</b></div>
+      <div class="iv-row1"><span class="iv-pic">${pic(it.name)}</span><span style="flex:1;min-width:0"><b title="${esc(s.base)}">${esc(short ? s.finish || s.base : s.base)}</b><small>${good ? `<span class="up">${short ? "boa hora" : "boa hora para comprar"}</span> · ` : ""}${short ? "" : "mais barato na "}${esc(it.market)}</small></span><b class="iv-price num">${brl(it.price)}</b></div>
       ${wearRow}
-      <button type="button" class="iv-cta${chosen ? " on" : off ? " off" : ""}" data-ipick="${esc(s.base)}" data-k="${wear}"${off ? " disabled" : ""}>${chosen ? "Escolhida · " + esc(IV_WEAR[wear]) : off ? "Passa do valor" : cur ? "Trocar por esta" : "Escolher"}</button></article>`;
+      <button type="button" class="iv-cta${chosen ? " on" : off ? " off" : ""}" data-ipick="${esc(s.base)}" data-k="${wear}"${off ? " disabled" : ""}>${chosen ? (short ? "Escolhida" : "Escolhida · " + esc(IV_WEAR[wear])) : off ? (short ? "Passa" : "Passa do valor") : cur ? (short ? "Trocar" : "Trocar por esta") : "Escolher"}</button></article>`;
   };
   KEEP._skins = skins;
-  $("ivList").innerHTML = `<small class="muted" style="display:block;margin:2px 0 8px">${esc(KEEP.weapon)} · ${skins.length} skin${skins.length === 1 ? "" : "s"} até ${brl(budget)} · toque no desgaste para ver o preço</small>`
-    + (skins.length ? `<div class="iv-grid">${skins.slice(0, KEEP.more ? 300 : 40).map(card).join("")}</div>${skins.length > 40 && !KEEP.more ? `<button type="button" class="btn" data-imore style="width:100%;margin-top:10px;min-height:44px">Ver mais ${skins.length - 40}</button>` : ""}`
+  $("ivList").innerHTML = `<div class="iv-bar2"><small class="muted">${esc(KEEP.weapon)} · ${skins.length} skin${skins.length === 1 ? "" : "s"} até ${brl(budget)} · toque no desgaste para ver o preço</small><div class="iv-view" role="group" aria-label="Tamanho da lista">${IV_VIEWS.map(([v, l]) => `<button type="button" data-iview="${v}" class="${v === view ? "on" : ""}" aria-pressed="${v === view}">${l}</button>`).join("")}</div></div>`
+    + (skins.length ? `<div class="iv-grid v-${view}">${skins.map(card).join("")}</div>`
       : `<div class="card empty">Nenhuma skin de ${esc(KEEP.weapon)} ${KEEP.variant !== "normal" ? VARIANTS.find((v) => v[0] === KEEP.variant)[1] + " " : ""}cabe em ${brl(budget)}.</div>`);
 }
 $("invBox").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b || b.disabled) return;
   const d = b.dataset;
   if (d.ibud) { KEEP.budget = +d.ibud; }
-  else if (d.igrp) { KEEP.group = d.igrp; KEEP.weapon = INV_GROUPS.find((x) => x.id === d.igrp).w[0]; KEEP.more = false; }
-  else if (d.iwp) { KEEP.weapon = d.iwp; KEEP.more = false; }
+  else if (d.igrp) { KEEP.group = d.igrp; KEEP.weapon = INV_GROUPS.find((x) => x.id === d.igrp).w[0]; }
+  else if (d.iwp) { KEEP.weapon = d.iwp; }
   else if (d.ivar) { KEEP.variant = d.ivar; }
-  else if (d.imore != null) { KEEP.more = true; }
+  else if (d.iview) { KEEP.view = d.iview; }
   else if (d.iwear) { KEEP.wear[d.iwear] = d.k; }
   else if (d.irm) { delete KEEP.picks[d.irm]; toast("Tirei do inventário"); }
   else if (d.ipick) {
