@@ -146,6 +146,13 @@
   /** letter in colors.json (tools/skin_colors.py) → name and swatch */
   const COLORS = [["r", "Vermelho", "#d8342c"], ["l", "Laranja", "#f0801f"], ["y", "Amarelo", "#f2c62e"], ["g", "Verde", "#3f9b46"], ["b", "Azul", "#2f78d6"], ["u", "Roxo", "#7b3fc4"],
     ["p", "Rosa", "#e85aa8"], ["n", "Marrom", "#8a5a33"], ["w", "Branco", "#f4f4f2"], ["c", "Cinza", "#8d939b"], ["k", "Preto", "#15171a"]];
+  /** color used to light a skin's picture: its first vivid color, else its main one (black would not show on dark) */
+  function tint(letters) {
+    const k = [...(letters ?? "")], c = k.find((x) => !"nwck".includes(x)) ?? k[0];
+    return c && c !== "k" ? COLORS.find((x) => x[0] === c)?.[2] ?? "#8d939b" : "#8d939b";
+  }
+  /** rarity.json number → name and the color the game uses */
+  const RARITIES = [["Nível consumidor", "#b0c3d9"], ["Nível industrial", "#5e98d9"], ["Nível militar", "#4b69ff"], ["Restrito", "#8847ff"], ["Secreto", "#d32ce6"], ["Oculto", "#eb4b4b"], ["Contrabando", "#e4ae39"], ["Extraordinário", "#eb4b4b"]];
   /** "50", "50,5", "1.200,50" → number; empty or invalid → null */
   function parseMoney(v) {
     let t = String(v ?? "").replace(/[R$\s]/g, ""); if (!t) return null;
@@ -187,7 +194,7 @@
     const b = Number(budget) > 0 ? Number(budget) : 0;
     return { used, left: cents(b - used), pct: b ? Math.min(100, Math.round((used / b) * 1000) / 10) : 0, over: used > b + 1e-9 };
   }
-  g.CS2Plan = { planBudget, spike, timing, buildInventory, monthlyTax, lastBusinessDay, parseSkin, groupSkins, filterSkins, parseMoney, COLORS, countVariants, pickKey, fixPicks, invTotals, WEAR_ORDER };
+  g.CS2Plan = { planBudget, spike, timing, buildInventory, monthlyTax, lastBusinessDay, parseSkin, groupSkins, filterSkins, parseMoney, COLORS, RARITIES, tint, countVariants, pickKey, fixPicks, invTotals, WEAR_ORDER };
 
   // ---------- Lucro real por mês + imposto (ganho de capital, pessoa física) ----------
   // Regra usada: vendas do mês até o limite (R$ 35 mil, Lei 9.250 art. 22) → isento; acima → 15% sobre o lucro positivo

@@ -213,58 +213,92 @@ body:not(.ro) #authBox #owner,body:not(.ro) #authBox label[for=owner]{display:no
 @keyframes sk{to{background-position:-200% 0}}@media(prefers-reduced-motion:reduce){.skel{animation:none}}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:60;background:var(--ink);color:var(--panel);border-radius:12px;padding:12px 16px;font-weight:600;transition:.2s;max-width:90vw}
 #toast.on{opacity:1;transform:translate(-50%,0)}@media(max-width:760px){#toast{bottom:84px}}
-.iv-top{gap:10px}.iv-bud label{font-size:12.5px;color:var(--mute)}
-.iv-in{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:0 6px 0 12px;min-height:52px;margin-top:4px}
-.iv-in span{color:var(--mute);font-weight:600}.iv-in input{all:unset;flex:1;font:700 28px "Barlow Condensed",Inter,sans-serif;min-width:0}.iv-in .s-go{min-height:40px}
-.iv-bar>div{display:flex;justify-content:space-between;font-size:13.5px}.iv-bar i{display:block;height:6px;border-radius:99px;background:var(--line);margin-top:6px}.iv-bar i b{display:block;height:6px;border-radius:99px;background:var(--up)}
-.iv-groups{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.iv-groups button{flex:none}
-.iv-weaps{display:flex;flex-wrap:wrap;gap:6px}.iv-weaps button{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--mute);font-size:13px;cursor:pointer}
-.iv-weaps button.on{border-color:var(--acc);color:var(--ink);font-weight:600;background:var(--panel)}
-.iv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:10px}
-.iv-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}.iv-card.sel{border:2px solid var(--up)}
-.iv-row1{display:flex;gap:10px;align-items:center}.iv-row1 b{display:block;line-height:1.3}.iv-row1 small{color:var(--mute);font-size:12px}
-.iv-pic{flex:none;width:72px;height:54px;border-radius:8px;background:radial-gradient(ellipse at 50% 60%,color-mix(in srgb,var(--line) 70%,var(--panel)),var(--bg) 75%);display:grid;place-items:center;overflow:hidden}.iv-pic img,.iv-pic .s-ph{max-width:100%;max-height:100%;width:auto;height:auto}
-.iv-price{font:700 22px "Barlow Condensed",Inter,sans-serif}
-.iv-wears{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-.iv-w{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:6px 0;border-radius:8px;border:1px solid var(--line);display:flex;flex-direction:column;min-height:44px;justify-content:center}
-.iv-w b{font-size:12px}.iv-w small{font-size:10.5px;color:var(--mute)}.iv-w.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}.iv-w.on small{color:inherit}
-.iv-w.over{opacity:.5}.iv-w.na{opacity:.3;cursor:default}
-.iv-cta{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;min-height:44px;line-height:44px;border-radius:10px;font-weight:700;background:var(--acc);color:#16100a}
-.iv-cta.on{background:color-mix(in srgb,var(--up) 18%,transparent);color:var(--up)}.iv-cta.off{background:transparent;border:1px solid var(--line);color:var(--mute);cursor:default}
-.iv-filt{display:flex;flex-direction:column;gap:8px}.iv-rng{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px;color:var(--mute)}
-.iv-rng label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:0 10px;min-height:40px}.iv-rng label:focus-within{border-color:var(--acc)}
-.iv-rng input{all:unset;width:64px;color:var(--ink);font-weight:600}.iv-rng button{all:unset;cursor:pointer;min-height:40px;display:inline-flex;align-items:center;padding:0 6px;color:var(--ink);text-decoration:underline}
-.iv-rng button[hidden]{display:none}.iv-cols button{display:inline-flex;align-items:center;gap:6px}.iv-cols i{width:14px;height:14px;border-radius:50%;border:1px solid color-mix(in srgb,var(--mute) 60%,transparent);flex:none}
-.iv-scroll{max-height:310px;overflow-y:auto}
-.iv-dock{position:sticky;bottom:10px;z-index:20;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;background:var(--panel);border:2px solid var(--up);border-radius:14px;box-shadow:0 6px 24px #0006}
-.iv-dock .iv-th{display:flex;gap:4px;min-width:0;overflow:hidden}.iv-dock .iv-pic{width:44px;height:33px}.iv-dock .iv-tx{flex:1;min-width:0;line-height:1.3}.iv-dock .iv-tx small{display:block;color:var(--mute);font-size:12px}
-.iv-dock .s-go{min-height:40px;flex:none}body:has(.iv-dock) #toast{bottom:84px}
-@media(max-width:760px){.iv-dock{bottom:calc(66px + env(safe-area-inset-bottom))}.iv-dock .iv-pic:nth-child(n+3){display:none}body:has(.iv-dock) #toast{bottom:146px}}
-/* list sizes: v-big (default), v-small (small cards), v-rows (one thin line per skin) */
-.iv-bar2{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 8px}
+/* Criar inventário: o que procurar (esquerda), skins (meio), dinheiro e escolhidas (direita).
+   No computador a página não rola: cada coluna tem a própria rolagem (--iv-h vem do script). */
+.iv-side,.iv-mid,.iv-me{min-width:0}.iv-mid{container-type:inline-size}
+.iv-t{display:block;font-size:13px;font-weight:600;margin:0 0 6px}
+.iv-side{display:flex;flex-direction:column;gap:12px}
+.iv-groups,.iv-weaps{scrollbar-width:none}.iv-groups{display:flex;gap:4px;overflow-x:auto}.iv-groups button,.iv-weaps button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap;border-radius:8px;color:var(--mute);flex:none}
+.iv-groups button{min-height:36px;padding:0 12px;font-weight:600;font-size:14px}.iv-groups button.on{color:var(--ink);background:color-mix(in srgb,var(--acc) 16%,transparent)}
+.iv-weaps{display:flex;gap:4px;overflow-x:auto}.iv-weaps button{min-height:34px;padding:0 10px;font-size:13px}.iv-weaps button.on{background:var(--ink);color:var(--panel);font-weight:600}
+.iv-groups button:hover,.iv-weaps button:hover:not(.on){color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.iv-side button:focus-visible,.iv-me button:focus-visible,.iv-me a:focus-visible,.iv-w:focus-visible,.iv-cta:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.iv-n{min-width:18px;height:18px;border-radius:9px;padding:0 5px;background:var(--up);color:#fff;font:600 11px/18px Inter;text-align:center}
+.iv-more{display:none;flex-direction:column;gap:14px}.iv-more.open{display:flex}
+.iv-tog{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;font-weight:600;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+.iv-vars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.iv-vars button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:6px 2px;font-size:12.5px;line-height:1.3;color:var(--mute)}.iv-vars button span{display:block;font-size:11.5px}.iv-vars button.on{background:var(--ink);color:var(--panel);font-weight:600}
+.iv-rng{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px;color:var(--mute)}
+.iv-rng label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:0 10px;min-height:40px;white-space:nowrap}.iv-rng label:focus-within{border-color:var(--acc)}
+.iv-rng input{all:unset;flex:1;width:20px;color:var(--ink);font-weight:600}
+.iv-cols{display:flex;flex-wrap:wrap;gap:6px}.iv-cols button{all:unset;cursor:pointer;width:32px;height:32px;border-radius:8px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 22%,transparent)}
+.iv-cols button.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}.iv-cn{color:var(--mute);font-size:12.5px;margin-top:6px;display:block;min-height:1.5em}
+.iv-clr{all:unset;cursor:pointer;text-decoration:underline;font-size:13px;min-height:32px}.iv-clr[hidden]{display:none}
+.iv-bar2{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:10px}
+.iv-bar2 h2{font-size:28px;line-height:1;margin:0;font-weight:700}.iv-bar2 h2 small{font:400 13px Inter;color:var(--mute);margin-left:8px}
 .iv-view{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.iv-view button{all:unset;box-sizing:border-box;cursor:pointer;min-height:40px;padding:0 12px;display:inline-flex;align-items:center;font-size:13px;color:var(--mute)}
+.iv-view button{all:unset;box-sizing:border-box;cursor:pointer;min-height:36px;padding:0 12px;display:inline-flex;align-items:center;font-size:13px;color:var(--mute)}
 .iv-view button.on{background:var(--ink);color:var(--panel);font-weight:600}.iv-view button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-.v-small{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.v-small .iv-card{padding:8px;gap:6px;justify-content:space-between}.v-small .iv-row1{flex-direction:column;align-items:stretch;gap:4px}
-.v-small .iv-pic{width:100%;height:64px}.v-small .iv-row1 b{font-size:13px}.v-small .iv-row1 small{font-size:11px}.v-small .iv-row1 .iv-price{font-size:18px}
-.v-small .iv-w small,.v-rows .iv-w small{display:none}.v-small .iv-w,.v-rows .iv-w{min-height:32px;padding:0}
-.v-small .iv-w b,.v-rows .iv-w b{font-size:11px}.v-small .iv-cta{min-height:36px;line-height:36px;font-size:13px}
-.v-small .iv-row1 b,.v-small .iv-row1 small,.v-rows .iv-row1 b,.v-rows .iv-row1 small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.v-rows .iv-price{flex:none}
-.v-rows{grid-template-columns:minmax(0,1fr);gap:4px}
-.v-rows .iv-card{display:grid;grid-template-columns:minmax(0,1fr) 84px;align-items:center;gap:4px 8px;padding:5px 8px;border-radius:10px}
-.v-rows .iv-row1{gap:8px}.v-rows .iv-pic{width:40px;height:30px}.v-rows .iv-row1 b{font-size:13px}.v-rows .iv-row1 small{font-size:11px}.v-rows .iv-row1 .iv-price{font-size:17px}
-.v-rows .iv-cta{grid-column:2;grid-row:1;min-height:36px;line-height:36px;font-size:12.5px}.v-rows .iv-wears{grid-column:1/-1;grid-row:2}
-@media (min-width:760px){.v-rows .iv-card{grid-template-columns:minmax(0,1fr) 340px 96px}.v-rows .iv-wears{grid-column:2;grid-row:1}.v-rows .iv-cta{grid-column:3}
-  .v-rows .iv-w{flex-direction:row;align-items:center;gap:4px}.v-rows .iv-w small{display:inline}}
-.iv-picks{gap:0;padding:4px 12px}.iv-pk{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.iv-pk small{display:block;color:var(--mute);font-size:12px}.iv-pk b{display:block}
-.iv-pk .iv-pic{width:52px;height:40px}.iv-total{font-weight:700;justify-content:space-between;border-bottom:0}.iv-picks .s-go{margin:4px 0 10px}
-.iv-x{all:unset;cursor:pointer;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;flex:none}
+/* cartão da skin: --tint = cor dela (colors.json), --rar = raridade */
+.iv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr));gap:10px}
+.iv-card{position:relative;background:var(--panel);border-radius:12px;padding:0 10px 10px;display:flex;flex-direction:column;gap:8px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+.iv-card.sel{box-shadow:inset 0 0 0 2px var(--up)}
+.iv-pic{flex:none;width:56px;height:42px;border-radius:8px;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 60%,color-mix(in srgb,var(--tint,var(--line)) 38%,var(--panel)),color-mix(in srgb,var(--bg) 70%,var(--panel)) 78%)}
+.iv-pic img,.iv-pic .s-ph{max-width:100%;max-height:100%;width:auto;height:auto}
+.iv-card .iv-pic{width:auto;height:118px;margin:0 -10px;border-radius:0;border-bottom:3px solid var(--rar,var(--line))}.iv-card .iv-pic img{max-height:112px}
+.iv-row1{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;align-items:baseline}
+.iv-row1 b{line-height:1.3;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.iv-row1 small{color:var(--mute);font-size:12px;grid-column:1/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iv-row1 .iv-price{font:700 20px/1.2 "Barlow Condensed",Inter,sans-serif}
+.iv-wears{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+.iv-w{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;border-radius:6px;display:flex;flex-direction:column;min-height:38px;justify-content:center;line-height:1.25}
+.iv-w:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}.iv-w b{font-size:12px}.iv-w small{font-size:10.5px;color:var(--mute);white-space:nowrap}
+.iv-w.on{background:var(--ink);color:var(--panel)}.iv-w.on small{color:inherit}.iv-w.over{opacity:.5}.iv-w.na{opacity:.3;cursor:default;background:none}
+.iv-cta{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;min-height:36px;line-height:36px;border-radius:8px;font-weight:600;font-size:13.5px;background:color-mix(in srgb,var(--acc) 16%,transparent);margin-top:auto}
+.iv-card:hover .iv-cta:not(.on,.off),.iv-cta:not(.on,.off):focus-visible{background:var(--acc);color:#16100a}
+.iv-cta.on{background:color-mix(in srgb,var(--up) 20%,transparent);color:color-mix(in srgb,var(--up) 75%,var(--ink))}.iv-cta.off{background:transparent;color:var(--mute);cursor:default}
+@media(pointer:coarse){.iv-cta,.iv-w,.iv-view button,.iv-weaps button,.iv-groups button{min-height:44px}.iv-cta{line-height:44px}.iv-cols button{width:40px;height:40px}}
+.v-small{grid-template-columns:repeat(auto-fill,minmax(144px,1fr));gap:8px}
+.v-small .iv-card{padding:0 8px 8px;gap:5px}.v-small .iv-pic{height:76px;margin:0 -8px}.v-small .iv-pic img{max-height:72px}.v-small .iv-row1 b{font-size:13px}.v-small .iv-row1 .iv-price{font-size:17px}
+.v-small .iv-w small,.v-rows .iv-w small{display:none}.v-small .iv-w,.v-rows .iv-w{min-height:28px}.v-small .iv-w b,.v-rows .iv-w b{font-size:11px}.v-small .iv-cta{min-height:30px;line-height:30px}
+.v-rows{grid-template-columns:minmax(0,1fr);gap:3px}
+.v-rows .iv-card{display:grid;grid-template-columns:56px minmax(0,1fr) 84px;align-items:center;gap:4px 10px;padding:0 8px 0 0;border-radius:8px}
+.v-rows .iv-pic{width:56px;height:42px;margin:0;border-bottom:0;border-left:3px solid var(--rar,var(--line))}.v-rows .iv-pic img{max-height:38px}
+.v-rows .iv-cta{grid-column:3;grid-row:1;min-height:32px;line-height:32px;font-size:12.5px;margin:0}.v-rows .iv-wears{grid-column:1/-1;grid-row:2;padding:0 0 6px 8px}
+@container(min-width:700px){.v-rows .iv-card{grid-template-columns:56px minmax(0,1fr) 330px 96px}.v-rows .iv-wears{grid-column:3;grid-row:1;padding:0}.v-rows .iv-cta{grid-column:4}.v-rows .iv-w{flex-direction:row;align-items:center;gap:4px}.v-rows .iv-w small{display:inline}}
+/* dinheiro e escolhidas */
+.iv-money,.iv-picks{background:var(--panel);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:inset 0 0 0 1px var(--line)}
+.iv-in{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:0 5px 0 12px;min-height:48px}.iv-in:focus-within{border-color:var(--acc)}
+.iv-in span{color:var(--mute);font-weight:600}.iv-in input{all:unset;flex:1;font:700 28px "Barlow Condensed",Inter,sans-serif;min-width:0}.iv-in .s-go{min-height:38px;border-radius:7px}
+.iv-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.iv-quick button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;min-height:32px;line-height:32px;border-radius:8px;font-size:13px;color:var(--mute);background:color-mix(in srgb,var(--ink) 5%,transparent)}.iv-quick button.on{color:var(--ink);font-weight:600;background:color-mix(in srgb,var(--acc) 20%,transparent)}
+.iv-meter{display:flex;gap:2px;height:12px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--ink) 10%,transparent)}.iv-meter i{display:block;background:var(--tint);min-width:3px}
+.iv-sum{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--mute)}.iv-sum b{font:700 24px/1 "Barlow Condensed",Inter,sans-serif;color:var(--ink);display:block}.iv-sum span:last-child{text-align:right}.iv-sum .dn b{color:var(--down)}
+.iv-picks h3{display:flex;justify-content:space-between;align-items:center}
+.iv-scroll{display:flex;flex-direction:column;gap:2px;overflow-y:auto}
+.iv-pk{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.iv-pk .iv-pic{width:64px;height:48px;border-left:3px solid var(--rar,var(--line))}
+.iv-pk b{display:block;font-size:13.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.iv-pk small{color:var(--mute);font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.iv-pk a{font-size:12.5px;color:var(--ink);text-decoration:underline;text-underline-offset:2px}.iv-pk .num{display:inline;margin-right:8px}
+.iv-x{all:unset;cursor:pointer;width:36px;height:36px;border-radius:8px;display:grid;place-items:center;flex:none;color:var(--mute)}.iv-x:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.iv-dock{position:sticky;bottom:10px;z-index:20;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;background:var(--panel);border:2px solid var(--up);border-radius:14px;box-shadow:0 6px 24px #0006}
+.iv-dock .iv-th{display:flex;gap:4px}.iv-dock .iv-pic{width:44px;height:33px}.iv-dock .iv-tx{flex:1;min-width:0;line-height:1.3}.iv-dock .iv-tx small{display:block;color:var(--mute);font-size:12px}.iv-dock .s-go{min-height:40px;flex:none}
+.iv-close{display:none}
+@media(max-width:1099px){
+  .iv-me{display:contents}.iv-money{order:-1}.iv-picks{display:none}
+  .sheet .iv-picks{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:45;max-height:80dvh;border-radius:18px 18px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom));box-shadow:0 0 0 100vmax #0009}
+  .sheet .iv-close{display:grid}.sheet .iv-dock{display:none}body:has(.iv-dock) #toast{bottom:84px}
+}
+@media(max-width:760px){.iv-dock{bottom:calc(66px + env(safe-area-inset-bottom))}.iv-dock .iv-pic:nth-child(n+3){display:none}body:has(.iv-dock) #toast{bottom:146px}.iv-grid:not(.v-small,.v-rows){grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
+@media(min-width:1100px){
+  main:has([data-panel=inv]:not([hidden])){padding:14px 18px 12px}
+  .inv-wrap{max-width:1900px;display:grid;grid-template-columns:236px minmax(0,1fr) 320px;gap:18px;height:var(--iv-h,80dvh)}
+  .iv-side,.iv-mid{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.iv-side{padding:0 6px 8px 2px;gap:16px}
+  .iv-mid{padding-right:8px}.iv-bar2{position:sticky;top:0;z-index:5;background:var(--bg)}
+  .iv-me{display:flex;flex-direction:column;gap:12px;min-height:0}.iv-picks{flex:1;min-height:0}.iv-scroll{flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  .iv-side>*{flex:none}.iv-groups,.iv-weaps{display:grid;grid-template-columns:1fr 1fr;gap:2px;overflow:visible}.iv-weaps button{min-height:30px;padding:0 9px}
+  .iv-more{display:flex}.iv-tog,.iv-dock{display:none}
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js"></script>
-<script src="plan.js?v=4113818"></script>
+<script src="plan.js?v=a53bdf0"></script>
 </head>
 <body>
 <header>
@@ -1396,6 +1430,7 @@ let KEEP = (() => {
   try { const v = JSON.parse(localStorage.getItem("cs2keep2")) ?? {}; return { ...d, ...v, budget: +v.budget || 0, picks: CS2Plan.fixPicks(v.picks), wear: v.wear && typeof v.wear === "object" ? v.wear : {} }; } catch { return d; }
 })();
 const saveKeep = () => { const { budget, variant, group, weapon, view, picks, wear } = KEEP; saveLocal("cs2keep2", JSON.stringify({ budget, variant, group, weapon, view, picks, wear })); };
+let SKIN_RARITY = null;   // rarity.json: skin → index in CS2Plan.RARITIES (tools/skin_rarity.py)
 let SKIN_COLORS = null;   // colors.json: skin → color letters (tools/skin_colors.py). Missing file = no color filter.
 const invFilter = () => ({ min: CS2Plan.parseMoney(KEEP.min), max: CS2Plan.parseMoney(KEEP.max), cap: KEEP.budget || Infinity, colors: SKIN_COLORS ? KEEP.colors ?? [] : [], colorMap: SKIN_COLORS });
 const invCache = new Map();   // weapon → rows (all prices; filtered on screen)
@@ -1405,60 +1440,85 @@ async function invRows(weapon) {
   if (error) throw error;
   invCache.set(weapon, data ?? []); return data ?? [];
 }
+const ivSkin = (raw, star) => (star ? "★ " : "") + raw;   // key in colors.json / rarity.json
+const ivLook = (key) => { const r = CS2Plan.RARITIES[SKIN_RARITY?.[key]]; return `style="--tint:${CS2Plan.tint(SKIN_COLORS?.[key])}${r ? `;--rar:${r[1]}` : ""}"${r ? ` title="${r[0]}"` : ""}`; };
+const ivImg = (name) => { const u = imgUrl(name, "256fx192f"); return u ? `<img src="${esc(u)}" alt="" loading="lazy">` : '<span class="s-ph"></span>'; };
+function ivFit() {   // columns fill the window from where the tab starts
+  const box = $("invBox"); if (!box.offsetParent) return;
+  box.style.setProperty("--iv-h", `${Math.max(520, innerHeight - Math.round(box.getBoundingClientRect().top + scrollY) - 12)}px`);
+}
+addEventListener("resize", ivFit);
 async function loadKeep() {
   const box = $("invBox"), budget = KEEP.budget || 0;
   const g = INV_GROUPS.find((x) => x.id === KEEP.group) ?? INV_GROUPS[4];
   if (!g.w.includes(KEEP.weapon)) KEEP.weapon = g.w[0];
   const tot = CS2Plan.invTotals(KEEP.picks, budget), list = Object.entries(KEEP.picks), inSlot = (s) => list.filter(([, p]) => p.slot === s).length;
-  const quick = [300, 500, 1000, 2000].map((v) => `<button type="button" data-ibud="${v}" class="${budget === v ? "on" : ""}" aria-pressed="${budget === v}">R$ ${v}</button>`).join("");
-  const head = `<h2 class="s-h" style="font-size:28px;margin:0">Criar inventário</h2>
-    <div class="s-card iv-top">
-      <form class="iv-bud" data-keep><label for="kb">Quanto quer gastar</label><div class="iv-in"><span>R$</span><input id="kb" name="v" type="number" min="1" step="1" value="${budget || ""}" placeholder="500" required inputmode="numeric"><button class="s-go">OK</button></div></form>
-      <div class="s-chips">${quick}</div>
-      ${budget ? `<div class="iv-bar"><div><span>Usado <b>${brl(tot.used)}</b></span><span class="${tot.over ? "dn" : "up"}">Sobra <b>${brl(tot.left)}</b></span></div><i><b style="width:${tot.pct}%"></b></i></div>` : ""}
+  const look = (p) => ivLook(ivSkin(p.raw, /^★/.test(p.name)));
+  const pos = [".iv-side", ".iv-mid", ".iv-scroll", ".iv-groups", ".iv-weaps"].map((s) => { const e = box.querySelector(s); return [s, e?.scrollTop ?? 0, e?.scrollLeft ?? 0]; }), sameList = KEEP._shown === KEEP.weapon;
+  const badge = (n) => n ? `<span class="iv-n">${n}</span>` : "";
+
+  const money = `<div class="iv-money">
+      <form data-keep><label class="iv-t" for="kb">Quanto quer gastar</label><div class="iv-in"><span>R$</span><input id="kb" name="v" type="number" min="1" step="1" value="${budget || ""}" placeholder="500" required inputmode="numeric"><button class="s-go">OK</button></div></form>
+      <div class="iv-quick">${[300, 500, 1000, 2000].map((v) => `<button type="button" data-ibud="${v}" class="${budget === v ? "on" : ""}" aria-pressed="${budget === v}" aria-label="R$ ${v}">${v}</button>`).join("")}</div>
+      ${budget ? `<div class="iv-meter" role="img" aria-label="${tot.pct}% do valor usado">${list.map(([, p]) => `<i style="width:${(p.price / Math.max(budget, tot.used)) * 100}%;--tint:${CS2Plan.tint(SKIN_COLORS?.[ivSkin(p.raw, /^★/.test(p.name))])}" title="${esc(p.base)}"></i>`).join("")}</div>
+      <div class="iv-sum"><span>Usado <b>${brl(tot.used)}</b></span><span class="${tot.over ? "dn" : ""}">${tot.over ? "Passou" : "Sobra"} <b>${brl(Math.abs(tot.left))}</b></span></div>` : ""}
     </div>`;
-  if (!budget) { box.innerHTML = head + `<div class="card empty">Diga quanto quer gastar e escolha as skins.</div>`; return; }
-  const groups = `<div class="s-chips iv-groups" role="tablist">${INV_GROUPS.map((x) => { const n = x.slot ? inSlot(x.slot) : x.w.reduce((t, w) => t + inSlot(w), 0); return `<button type="button" role="tab" data-igrp="${x.id}" class="${x.id === g.id ? "on" : ""}" aria-selected="${x.id === g.id}">${x.label}${n ? ` · ${n}` : ""}</button>`; }).join("")}</div>`;
-  const weaps = `<div class="iv-weaps" role="tablist">${g.w.map((w) => `<button type="button" role="tab" data-iwp="${esc(w)}" class="${w === KEEP.weapon ? "on" : ""}" aria-selected="${w === KEEP.weapon}">${!g.slot && inSlot(w) ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--up)" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' : ""}${esc(w)}</button>`).join("")}</div>`;
-  const variants = `<div class="s-chips">${VARIANTS.map(([v, l]) => `<button type="button" data-ivar="${v}" class="${KEEP.variant === v ? "on" : ""}" aria-pressed="${KEEP.variant === v}">${l}<span data-ivn="${v}"></span></button>`).join("")}</div>`;
-  const filters = `<div class="iv-filt"><div class="iv-rng"><span>Preço</span><label>de R$ <input data-irng="min" type="text" inputmode="decimal" autocomplete="off" aria-label="Preço mínimo" placeholder="0" value="${esc(KEEP.min ?? "")}"></label><label>até R$ <input data-irng="max" type="text" inputmode="decimal" autocomplete="off" aria-label="Preço máximo" placeholder="${Math.round(budget)}" value="${esc(KEEP.max ?? "")}"></label><button type="button" data-iclr hidden>Limpar filtros</button></div>
-    ${SKIN_COLORS ? `<div class="s-chips iv-cols" role="group" aria-label="Cor da skin">${CS2Plan.COLORS.map(([c, l, hex]) => { const on = (KEEP.colors ?? []).includes(c); return `<button type="button" data-icol="${c}" class="${on ? "on" : ""}" aria-pressed="${on}"><i style="background:${hex}"></i>${l}</button>`; }).join("")}</div>` : ""}</div>`;
-  const picksHtml = `<h3 class="s-h" id="ivMine" style="margin:6px 0 0">Seu inventário · ${list.length}</h3><div class="s-card iv-picks">${list.length ? `<div class="iv-scroll">` + list.map(([k, p]) => `<div class="iv-pk"><span class="iv-pic">${pic(p.name)}</span><span style="flex:1;min-width:0"><small>${esc(p.slot)} · ${esc(IV_WEAR[p.wear] ?? p.wear)}</small><b>${esc(p.base)}</b></span><b class="num">${brl(p.price)}</b><button type="button" class="iv-x" data-irm="${esc(k)}" aria-label="Tirar ${esc(p.base)}">✕</button></div>`).join("") + `</div><div class="iv-pk iv-total"><span>Total</span><b class="num">${brl(tot.used)}</b></div><button type="button" class="s-go" data-iwhere style="width:100%;min-height:48px">Ver onde comprar cada uma</button>` : `<span class="muted" style="padding:10px 0">Nenhuma skin ainda. As que você escolher aparecem aqui; pode ser mais de uma por arma.</span>`}</div>
-    <div id="ivWhere"></div>`;
-  const dock = list.length ? `<div class="iv-dock"><span class="iv-th">${list.slice(-4).reverse().map(([, p]) => `<span class="iv-pic" title="${esc(p.base)}">${pic(p.name)}</span>`).join("")}</span><span class="iv-tx"><b>${list.length} ${list.length === 1 ? "escolhida" : "escolhidas"} · ${brl(tot.used)}</b><small>${tot.over ? "Passou" : "Sobra"} ${brl(Math.abs(tot.left))}</small></span><button type="button" class="s-go" data-imine>Ver</button></div>` : "";
-  box.innerHTML = head + picksHtml + groups + weaps + variants + filters + `<div id="ivList"><div class="iv-grid">${'<div class="skel" style="height:150px"></div>'.repeat(3)}</div></div>` + dock;
+  if (!budget) { box.innerHTML = `<div class="iv-side"></div><div class="iv-mid"><div class="card empty">Diga quanto quer gastar para ver as skins que cabem no valor.</div></div><div class="iv-me">${money}</div>`; ivFit(); return; }
+
+  const fOn = (KEEP.colors ?? []).length + (KEEP.min ? 1 : 0) + (KEEP.max ? 1 : 0) + (KEEP.variant !== "normal" ? 1 : 0);
+  const side = `<div class="iv-side">
+      <div class="iv-groups" role="tablist" aria-label="Tipo de arma">${INV_GROUPS.map((x) => `<button type="button" role="tab" data-igrp="${x.id}" class="${x.id === g.id ? "on" : ""}" aria-selected="${x.id === g.id}">${x.label}${badge(x.slot ? inSlot(x.slot) : x.w.reduce((t, w) => t + inSlot(w), 0))}</button>`).join("")}</div>
+      <div class="iv-weaps" role="tablist" aria-label="Arma">${g.w.map((w) => `<button type="button" role="tab" data-iwp="${esc(w)}" class="${w === KEEP.weapon ? "on" : ""}" aria-selected="${w === KEEP.weapon}">${esc(g.id === "knife" ? w.replace(/ Knife$/, "") : g.id === "gloves" ? w.replace(/ Gloves$/, "") : w)}${badge(list.filter(([, p]) => p.raw.startsWith(w + " |") || p.raw === w).length)}</button>`).join("")}</div>
+      <button type="button" class="iv-tog" data-itog aria-expanded="${!!KEEP.open}"><span>Filtros: tipo, preço e cor</span>${badge(fOn)}</button>
+      <div class="iv-more${KEEP.open ? " open" : ""}">
+        <div><span class="iv-t">Tipo</span><div class="iv-vars" role="group" aria-label="Tipo">${VARIANTS.map(([v, l]) => `<button type="button" data-ivar="${v}" class="${KEEP.variant === v ? "on" : ""}" aria-pressed="${KEEP.variant === v}">${l}<span data-ivn="${v}">&nbsp;</span></button>`).join("")}</div></div>
+        <div><span class="iv-t">Preço</span><div class="iv-rng"><label>de R$ <input data-irng="min" type="text" inputmode="decimal" autocomplete="off" aria-label="Preço mínimo" placeholder="0" value="${esc(KEEP.min ?? "")}"></label><label>até R$ <input data-irng="max" type="text" inputmode="decimal" autocomplete="off" aria-label="Preço máximo" placeholder="${Math.round(budget)}" value="${esc(KEEP.max ?? "")}"></label></div></div>
+        ${SKIN_COLORS ? `<div><span class="iv-t">Cor</span><div class="iv-cols" role="group" aria-label="Cor da skin">${CS2Plan.COLORS.map(([c, l, hex]) => { const on = (KEEP.colors ?? []).includes(c); return `<button type="button" data-icol="${c}" class="${on ? "on" : ""}" aria-pressed="${on}" aria-label="${l}" title="${l}" style="background:${hex}"></button>`; }).join("")}</div><span class="iv-cn">${CS2Plan.COLORS.filter(([c]) => (KEEP.colors ?? []).includes(c)).map((c) => c[1]).join(", ") || "Qualquer cor"}</span></div>` : ""}
+        <button type="button" class="iv-clr" data-iclr hidden>Limpar filtros</button>
+      </div>
+    </div>`;
+  const picks = `<div class="iv-picks" id="ivMine"><h3 class="s-h"><span>Seu inventário${list.length ? ` (${list.length})` : ""}</span><button type="button" class="iv-x iv-close" data-iclose aria-label="Fechar">✕</button></h3>
+      ${list.length ? `<div class="iv-scroll">${list.map(([k, p]) => { const u = marketUrl(p.market, p.name); return `<div class="iv-pk"><span class="iv-pic" ${look(p)}>${pic(p.name)}</span><span><b title="${esc(p.base)}">${esc(p.base)}</b><small>${esc(IV_WEAR[p.wear] ?? p.wear)}</small><b class="num">${brl(p.price)}</b>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(p.market)}</a>` : `<span class="muted">${esc(p.market)}</span>`}</span><button type="button" class="iv-x" data-irm="${esc(k)}" aria-label="Tirar ${esc(p.base)}">✕</button></div>`; }).join("")}</div><small class="muted">Toque no nome do site para comprar. Preço de até 6 h atrás; confira lá antes.</small>`
+        : `<span class="muted">Escolha skins na lista e elas aparecem aqui. Pode ser mais de uma por arma.</span>`}</div>`;
+  const dock = list.length ? `<div class="iv-dock"><span class="iv-th">${list.slice(-4).reverse().map(([, p]) => `<span class="iv-pic" ${look(p)}>${pic(p.name)}</span>`).join("")}</span><span class="iv-tx"><b>${list.length} ${list.length === 1 ? "escolhida" : "escolhidas"}, ${brl(tot.used)}</b><small>${tot.over ? "Passou" : "Sobra"} ${brl(Math.abs(tot.left))}</small></span><button type="button" class="s-go" data-imine>Ver</button></div>` : "";
+  if (!list.length) box.classList.remove("sheet");
+  box.innerHTML = side + `<div class="iv-mid" id="ivList"><div class="iv-grid">${'<div class="skel" style="height:250px"></div>'.repeat(8)}</div></div><div class="iv-me">${money}${picks}</div>` + dock;
+  const back = () => pos.forEach(([s, y, x]) => { const e = box.querySelector(s); if (e && (s !== ".iv-mid" || sameList)) { e.scrollTop = y; e.scrollLeft = x; }
+    const on = e?.querySelector(".on"); if (on && /groups|weaps/.test(s) && (on.offsetLeft - e.offsetLeft < e.scrollLeft || on.offsetLeft - e.offsetLeft + on.offsetWidth > e.scrollLeft + e.clientWidth)) e.scrollLeft = on.offsetLeft - e.offsetLeft - 20; });
+  back(); ivFit();
   let rows; const run = KEEP._run = {};   // a slower answer for another weapon must not overwrite this one
   KEEP._draw = null;
   try { rows = await invRows(KEEP.weapon); } catch (e) { if (KEEP._run === run) $("ivList").innerHTML = `<div class="card empty err">${esc(e.message)}</div>`; return; }
   if (KEEP._run !== run) return;
+  const score = new Map(rows.map((r) => [r.item_id, r.score]));
   KEEP._draw = () => {
   const filt = invFilter(), filtered = filt.min != null || filt.max != null || filt.colors.length > 0;
   const skins = CS2Plan.filterSkins(CS2Plan.groupSkins(rows, { variant: KEEP.variant, max: budget }), filt);
   const counts = CS2Plan.countVariants(rows, budget, filt);
   const clr = box.querySelector("[data-iclr]"); if (clr) clr.hidden = !filtered;
-  box.querySelectorAll("[data-ivn]").forEach((n) => { n.textContent = ` · ${counts[n.dataset.ivn]}`; });
-  const view = IV_VIEWS.some(([v]) => v === KEEP.view) ? KEEP.view : "big", short = view !== "big";
+  box.querySelectorAll("[data-ivn]").forEach((n) => { n.textContent = counts[n.dataset.ivn]; });
+  const view = IV_VIEWS.some(([v]) => v === KEEP.view) ? KEEP.view : "big";
   const W = CS2Plan.WEAR_ORDER.concat("—");
   const card = (s) => {
     const mine = KEEP.picks[CS2Plan.pickKey({ raw: s.base, variant: KEEP.variant })], room = tot.left + (mine?.price ?? 0);
     const avail = W.filter((k) => s.wears[k]);
     const wear = (KEEP.wear[s.base] && s.wears[KEEP.wear[s.base]]) ? KEEP.wear[s.base] : mine?.wear && s.wears[mine.wear] ? mine.wear : avail.sort((a, b) => s.wears[a].price - s.wears[b].price)[0];
     const it = s.wears[wear], chosen = mine && mine.wear === wear, off = !chosen && it.price > room + 1e-9;
-    const good = rows.find((r) => r.item_id === it.item_id)?.score >= 75;
-    const wb = (k) => { const x = s.wears[k]; if (!x) return `<button type="button" disabled class="iv-w na"><b>${k === "—" ? "—" : k}</b><small>—</small></button>`; const over = x.price > room + 1e-9; return `<button type="button" class="iv-w${k === wear ? " on" : over ? " over" : ""}" data-iwear="${esc(s.base)}" data-k="${k}" aria-pressed="${k === wear}" title="${esc(IV_WEAR[k])}"><b>${k}</b><small>${x.price < 10 ? brl(x.price) : brl(Math.round(x.price)).replace(/,00$/, "")}</small></button>`; };
+    const good = score.get(it.item_id) >= 75;
+    const wb = (k) => { const x = s.wears[k]; if (!x) return `<button type="button" disabled class="iv-w na" title="${esc(IV_WEAR[k])}: não há"><b>${k}</b><small>—</small></button>`; const over = x.price > room + 1e-9; return `<button type="button" class="iv-w${k === wear ? " on" : over ? " over" : ""}" data-iwear="${esc(s.base)}" data-k="${k}" aria-pressed="${k === wear}" title="${esc(IV_WEAR[k])}: ${brl(x.price)}"><b>${k}</b><small>${x.price < 10 ? x.price.toFixed(2).replace(".", ",") : Math.round(x.price).toLocaleString("pt-BR")}</small></button>`; };
     const wearRow = s.wears["—"] && avail.length === 1 ? "" : `<div class="iv-wears">${CS2Plan.WEAR_ORDER.map(wb).join("")}</div>`;
-    return `<article class="iv-card${chosen ? " sel" : ""}">
-      <div class="iv-row1"><span class="iv-pic">${pic(it.name)}</span><span style="flex:1;min-width:0"><b title="${esc(s.base)}">${esc(short ? s.finish || s.base : s.base)}</b><small>${good ? `<span class="up">${short ? "boa hora" : "boa hora para comprar"}</span> · ` : ""}${short ? "" : "mais barato na "}${esc(it.market)}</small></span><b class="iv-price num">${brl(it.price)}</b></div>
+    return `<article class="iv-card${chosen ? " sel" : ""}"><span class="iv-pic" ${ivLook(ivSkin(s.base, s.star))}>${ivImg(it.name)}</span>
+      <div class="iv-row1"><b title="${esc(s.base)}">${esc(s.finish || s.base)}</b><b class="iv-price num">${brl(it.price)}</b><small>${esc(it.market)}${good ? ', <span class="up">boa hora para comprar</span>' : ""}</small></div>
       ${wearRow}
-      <button type="button" class="iv-cta${chosen ? " on" : off ? " off" : ""}" data-ipick="${esc(s.base)}" data-k="${wear}"${off ? " disabled" : ""}>${chosen ? (short ? "Escolhida" : "Escolhida · " + esc(IV_WEAR[wear])) : off ? (short ? "Passa" : "Passa do valor") : mine ? (short ? "Trocar" : "Trocar o desgaste") : "Escolher"}</button></article>`;
+      <button type="button" class="iv-cta${chosen ? " on" : off ? " off" : ""}" data-ipick="${esc(s.base)}" data-k="${wear}"${off ? " disabled" : ""}>${chosen ? "Escolhida" : off ? "Não cabe" : mine ? "Trocar" : "Escolher"}</button></article>`;
   };
-  KEEP._skins = skins;
-  $("ivList").innerHTML = `<div class="iv-bar2"><small class="muted">${esc(KEEP.weapon)} · ${skins.length} skin${skins.length === 1 ? "" : "s"} ${filtered ? "com esse filtro" : `até ${brl(budget)}`} · toque no desgaste para ver o preço</small><div class="iv-view" role="group" aria-label="Tamanho da lista">${IV_VIEWS.map(([v, l]) => `<button type="button" data-iview="${v}" class="${v === view ? "on" : ""}" aria-pressed="${v === view}">${l}</button>`).join("")}</div></div>`
+  KEEP._skins = skins; KEEP._shown = KEEP.weapon;
+  $("ivList").innerHTML = `<div class="iv-bar2"><h2>${esc(KEEP.weapon)}<small>${skins.length} skin${skins.length === 1 ? "" : "s"} ${filtered ? "com esse filtro" : `até ${brl(budget)}`}</small></h2><div class="iv-view" role="group" aria-label="Tamanho da lista">${IV_VIEWS.map(([v, l]) => `<button type="button" data-iview="${v}" class="${v === view ? "on" : ""}" aria-pressed="${v === view}">${l}</button>`).join("")}</div></div>`
     + (skins.length ? `<div class="iv-grid v-${view}">${skins.map(card).join("")}</div>`
       : filtered ? `<div class="card empty">Nenhuma skin de ${esc(KEEP.weapon)} com esse filtro. Mude o preço ou a cor${(filt.min ?? 0) > budget ? `, ou aumente o valor de ${brl(budget)}` : ""}.</div>`
       : `<div class="card empty">Nenhuma skin de ${esc(KEEP.weapon)} ${KEEP.variant !== "normal" ? VARIANTS.find((v) => v[0] === KEEP.variant)[1] + " " : ""}cabe em ${brl(budget)}.</div>`);
   };
-  KEEP._draw();
+  KEEP._draw(); back();
 }
 $("invBox").addEventListener("input", (e) => {   // only the list is redrawn, so typing keeps the focus
   const k = e.target.dataset.irng; if (!k) return;
@@ -1488,15 +1548,13 @@ $("invBox").addEventListener("click", (e) => {
     });
     return;
   }
-  else if (d.imine != null) { $("ivMine").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
-  else if (d.iwhere != null) {
-    const list = Object.entries(KEEP.picks);
-    $("ivWhere").innerHTML = `<div class="s-card"><h3 class="s-h">Onde comprar</h3>${list.map(([k, p]) => { const u = marketUrl(p.market, p.name); return `<div class="s-ln" style="gap:10px"><span><small class="muted">${esc(p.slot)}</small><br>${esc(p.name)}</span><span style="display:flex;gap:8px;align-items:center;white-space:nowrap;flex:none"><b class="num">${brl(p.price)}</b>${u ? `<a class="s-go2" style="min-height:40px;padding:0 12px;width:auto;flex:none" href="${esc(u)}" target="_blank" rel="noopener">${esc(p.market)}</a>` : esc(p.market)}</span></div>`; }).join("")}<small class="muted">Preço de até 6 h atrás; confira no site antes de comprar.</small></div>`;
-    $("ivWhere").scrollIntoView({ behavior: "smooth", block: "start" }); return;
-  }
+  else if (d.imine != null) { $("invBox").classList.add("sheet"); $("invBox").querySelector("[data-iclose]").focus(); return; }
+  else if (d.iclose != null) { $("invBox").classList.remove("sheet"); return; }
+  else if (d.itog != null) { KEEP.open = !KEEP.open; }
   else return;
   saveKeep(); loadKeep();
 });
+addEventListener("keydown", (e) => { if (e.key === "Escape") $("invBox").classList.remove("sheet"); });
 $("invBox").addEventListener("submit", (e) => {
   e.preventDefault(); if (!e.target.matches("[data-keep]")) return;
   KEEP.budget = Math.max(0, Math.round(+e.target.v.value || 0)); saveKeep(); loadKeep();
@@ -1938,6 +1996,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 renderHead(); loadKpis(); loadHealth(); setInterval(loadHealth, 5 * 6e4);
 { applyMode(); const st = parseHash(); arbRoute = st.r; arbVerdict = st.v; BUY_KEY = st.o; SELL_ID = st.s; history.replaceState(st, "", navUrl(st)); NAV.popping = true; try { go(st.tab); } finally { NAV.popping = false; } }
 fetch("colors.json").then((r) => r.ok ? r.json() : null).then((j) => { if (j) { SKIN_COLORS = j; if (tab === "inv") loadKeep(); } }).catch(() => {});
+fetch("rarity.json").then((r) => r.ok ? r.json() : null).then((j) => { if (j) { SKIN_RARITY = j; if (tab === "inv") loadKeep(); } }).catch(() => {});
 fetch("images.json").then((r) => r.ok ? r.json() : null).then((j) => { if (j) { IMAGES = j; loaders[tab](); } }).catch(() => {});
 }
 </script>
