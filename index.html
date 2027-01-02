@@ -43,6 +43,8 @@ nav#tabs button[data-tab]{display:flex;align-items:center;gap:12px;background:no
 nav#tabs button[data-tab]:hover{background:var(--bg)}nav#tabs button[data-tab].on{background:var(--bg);border-left-color:var(--acc);font-weight:600}
 nav#tabs i{font-style:normal;width:22px;text-align:center}
 @media(prefers-reduced-motion:reduce){nav#tabs{transition:none}}
+.app-card{margin:12px max(3vw,14px) 0;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px}.app-card[hidden],#appMenu[hidden]{display:none}
+.app-card div{display:flex;align-items:center;gap:8px}.app-card b{flex:1}.app-card .btn{min-height:44px;min-width:44px}.app-card ol{margin:8px 0 0;padding-left:20px;line-height:1.6}#appMenu{margin-top:auto;min-height:44px;flex:none}
 button.kpi{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
 button.kpi:hover{border-color:var(--mute)}button.kpi:focus-visible{outline:2px solid var(--acc)}button.kpi.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 table.sortable th{cursor:pointer;user-select:none}table.sortable th:not(.nosort)::after{content:" ↕";color:var(--mute);font-weight:400}
@@ -298,7 +300,7 @@ body:not(.ro) #authBox #owner,body:not(.ro) #authBox label[for=owner]{display:no
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js"></script>
-<script src="plan.js?v=a53bdf0"></script>
+<script src="plan.js?v=ce72a6f"></script>
 </head>
 <body>
 <header>
@@ -311,6 +313,7 @@ body:not(.ro) #authBox #owner,body:not(.ro) #authBox label[for=owner]{display:no
     <button type="button" class="btn" id="modeBtn" title="Alternar entre o modo simples e o avançado">Modo avançado</button>
   </form>
 </header>
+<section class="app-card" id="appCard" hidden aria-label="Instalar o painel como app"><div><b>Use o CS2 Skins como app</b><button type="button" class="btn pri" id="appGo">Instalar app</button><button type="button" class="btn" id="appClose" aria-label="Fechar">✕</button></div><ol id="appSteps" hidden></ol></section>
 <section class="money" id="money" hidden aria-label="Resumo do dinheiro"></section>
 <section class="kpis" id="kpis"></section>
 <nav class="bnav" id="bnav" aria-label="Navegação principal"><button type="button" data-bgo="hoje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Revender</button><button type="button" data-bgo="inv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Inventário</button><button type="button" data-bgo="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><polyline points="3 8 12 13 21 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg>Minhas skins</button><button type="button" data-bgo="market"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg>Mercado</button><button type="button" data-bgo="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg>Ajustes</button></nav>
@@ -336,6 +339,7 @@ body:not(.ro) #authBox #owner,body:not(.ro) #authBox label[for=owner]{display:no
   <button data-tab="port" class="adv"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M16 13h2"/><path d="M2 10h20"/></svg></i>Carteira</button>
   <button data-tab="trades" class="adv"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="12" x2="15" y2="12"/></svg></i>Operações</button>
   <button data-tab="weekly" class="adv"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><line x1="2" y1="12" x2="22" y2="12"/></svg></i>Conteúdo semanal</button>
+  <button type="button" class="btn" id="appMenu" hidden>↓ Instalar app</button>
 </nav>
 <main>
   <section data-panel="hoje" hidden><div class="s-wrap" id="hojeBox"><div class="skel" style="height:120px"></div><div class="skel" style="height:220px"></div></div></section>
@@ -1993,6 +1997,27 @@ $("dClose").addEventListener("click", closeDlg);
 $("dlg").addEventListener("cancel", (e) => { e.preventDefault(); closeDlg(); });
 $("idxKind").addEventListener("change", loadIndex);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+// ------------------------------------------------ Instalar como app
+{
+  let offer = null, steps = false, installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true, closed = false;
+  try { closed = localStorage.getItem("cs2app") === "0"; } catch {}
+  const show = () => {
+    $("appMenu").hidden = installed;
+    $("appCard").hidden = installed || !(steps || (matchMedia("(pointer:coarse)").matches && !closed));
+    $("appGo").hidden = steps; $("appSteps").hidden = !steps;
+  };
+  const install = async () => {
+    setNav(false);
+    if (offer) { const o = offer; offer = null; try { await o.prompt(); return; } catch { /* refused: show the steps */ } }  // each offer works only once
+    $("appSteps").replaceChildren(...CS2Plan.installSteps(navigator.userAgent, navigator.maxTouchPoints).map((t) => Object.assign(document.createElement("li"), { textContent: t })));
+    steps = true; show(); scrollTo(0, 0);
+  };
+  $("appGo").addEventListener("click", install); $("appMenu").addEventListener("click", install);
+  $("appClose").addEventListener("click", () => { closed = true; steps = false; try { localStorage.setItem("cs2app", "0"); } catch {} show(); });
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); offer = e; });
+  addEventListener("appinstalled", () => { installed = true; show(); });
+  show();
+}
 renderHead(); loadKpis(); loadHealth(); setInterval(loadHealth, 5 * 6e4);
 { applyMode(); const st = parseHash(); arbRoute = st.r; arbVerdict = st.v; BUY_KEY = st.o; SELL_ID = st.s; history.replaceState(st, "", navUrl(st)); NAV.popping = true; try { go(st.tab); } finally { NAV.popping = false; } }
 fetch("colors.json").then((r) => r.ok ? r.json() : null).then((j) => { if (j) { SKIN_COLORS = j; if (tab === "inv") loadKeep(); } }).catch(() => {});

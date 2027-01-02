@@ -194,7 +194,19 @@
     const b = Number(budget) > 0 ? Number(budget) : 0;
     return { used, left: cents(b - used), pct: b ? Math.min(100, Math.round((used / b) * 1000) / 10) : 0, over: used > b + 1e-9 };
   }
-  g.CS2Plan = { planBudget, spike, timing, buildInventory, monthlyTax, lastBusinessDay, parseSkin, groupSkins, filterSkins, parseMoney, COLORS, RARITIES, tint, countVariants, pickKey, fixPicks, invTotals, WEAR_ORDER };
+  /** What to tap to install the panel when the browser does not offer it by itself. */
+  function installSteps(ua, touches = 0) {
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touches > 1), android = /Android/.test(ua);  // iPad reports itself as a Mac
+    const login = "Se o app pedir, entre de novo com o mesmo nome e link da Steam.";
+    if (/FBAN|FBAV|Instagram|WhatsApp|Telegram|; wv\)/.test(ua) || (ios && !/Safari\//.test(ua))) {
+      return [`O painel abriu dentro de outro aplicativo, e ali não dá para instalar. No menu dele, escolha “Abrir no ${ios ? "Safari" : "Chrome"}”.`, "Toque em “Instalar app” de novo."];
+    }
+    if (ios) return ["Toque em Compartilhar (o quadrado com a seta para cima).", "Role a lista e toque em “Adicionar à Tela de Início”.", `Toque em “Adicionar”. ${login}`];
+    if (android) return ["Toque no menu ⋮ do navegador.", "Toque em “Instalar app” ou “Adicionar à tela inicial”.", "Confirme em “Instalar”. Se essa opção não aparecer, abra o painel no Chrome."];
+    return ["No Chrome ou no Edge, clique no ícone de instalar, no fim da barra de endereço.", "Confirme em “Instalar”."];
+  }
+
+  g.CS2Plan = { installSteps, planBudget, spike, timing, buildInventory, monthlyTax, lastBusinessDay, parseSkin, groupSkins, filterSkins, parseMoney, COLORS, RARITIES, tint, countVariants, pickKey, fixPicks, invTotals, WEAR_ORDER };
 
   // ---------- Lucro real por mês + imposto (ganho de capital, pessoa física) ----------
   // Regra usada: vendas do mês até o limite (R$ 35 mil, Lei 9.250 art. 22) → isento; acima → 15% sobre o lucro positivo
